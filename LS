@@ -1,0 +1,2150 @@
+-- [[ ElmaHubV1 - Rivals (Full Unified: Target Lock Ragebot + No Recoil + Pure Desync Move + OverHead + Noclip + Status HUD + Sharp Head Snap + SilentAim + Wallbang + VoidSpam (No-Enemy Void + Y-Jitter, Auto-Yield On Enemy) + Orbit + Counter + UnlockAll + ESP/Triggerbot/Spoofer/InfJump + Chams + Gray Theme) ]]
+repeat task.wait() until game:IsLoaded()
+
+local repo = "https://raw.githubusercontent.com/Haazfftrfcc/ELISBEST/main/"
+
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local GRAY_ACCENT = Color3.fromRGB(130, 130, 140)
+local GRAY_TOGGLE_BG = Color3.fromRGB(72, 72, 80)
+
+local grayTheme = {
+	BackgroundColor = Color3.fromRGB(24, 24, 27),
+	MainColor = Color3.fromRGB(34, 34, 38),
+	AccentColor = GRAY_ACCENT,
+	OutlineColor = Color3.fromRGB(78, 78, 86),
+	InnerBorderColor = Color3.fromRGB(14, 14, 16),
+	FontColor = Color3.fromRGB(235, 235, 240),
+	SubFontColor = Color3.fromRGB(165, 165, 175),
+	ElementColor = Color3.fromRGB(44, 44, 50),
+	ElementHover = Color3.fromRGB(56, 56, 64),
+	TabSelected = Color3.fromRGB(52, 52, 58),
+	TabIdle = Color3.fromRGB(30, 30, 34),
+}
+
+if Library and Library.Theme then
+	for k, v in pairs(grayTheme) do
+		Library.Theme[k] = v
+	end
+end
+
+local Window = Library:CreateWindow({
+	Title = "ElmaHubV1 | Rivals",
+})
+
+local function ForceGrayChrome()
+	if Library and Library.Theme then
+		Library.Theme.AccentColor = GRAY_ACCENT
+	end
+
+	local gui = Window and Window.ScreenGui
+	if gui then
+		for _, desc in ipairs(gui:GetDescendants()) do
+			if desc:IsA("TextButton") and (desc.Name == "DedicatedToggleButton" or desc.Text == "Toggle" or desc.Text == "Open UI") then
+				desc.BackgroundColor3 = GRAY_TOGGLE_BG
+				for _, sub in ipairs(desc:GetDescendants()) do
+					if sub:IsA("Frame") and sub.Size.Y.Offset <= 3 and sub.Size.X.Scale >= 0.9 then
+						sub.BackgroundColor3 = GRAY_ACCENT
+					end
+				end
+			end
+		end
+	end
+
+	local mainFrame = Window and Window.MainFrame
+	if mainFrame then
+		for _, desc in ipairs(mainFrame:GetDescendants()) do
+			if desc:IsA("Frame") and desc.Parent and desc.Parent.Name == "TopBar" and desc.Size.Y.Offset <= 3 then
+				desc.BackgroundColor3 = GRAY_ACCENT
+			end
+		end
+	end
+end
+
+if Window and type(Window.SetVisible) == "function" then
+	local origSetVisible = Window.SetVisible
+	Window.SetVisible = function(selfOrState, maybeState)
+		if selfOrState == Window then
+			origSetVisible(selfOrState, maybeState)
+		else
+			origSetVisible(selfOrState)
+		end
+		ForceGrayChrome()
+	end
+end
+
+ForceGrayChrome()
+
+-- 탭 생성
+local MainTab = Window:AddTab("Main")
+local VisualsTab = Window:AddTab("Visuals")
+local MiscTab = Window:AddTab("Misc")
+local CounterTab = Window:AddTab("Counter")
+
+-- 그룹박스 생성
+local MainGroup = MainTab:AddGroupbox("Ragebot & Movement (L)")
+local AimbotGroup = MainTab:AddGroupbox("Aimbot & FOV Controls (R)")
+local MobileGroup = MainTab:AddGroupbox("Desync / Orbit Settings (L)")
+local MainExtraRightGroup = MainTab:AddGroupbox("Combat Checks, AntiAim & Target (R)")
+local MainExtraLeftGroup = MainTab:AddGroupbox("Knife Mode Controls (L)")
+
+local EspGroup = VisualsTab:AddGroupbox("ESP Controls (L)")
+local TriggerGroup = VisualsTab:AddGroupbox("Triggerbot & Spoofer (R)")
+local GunChamsGroup = VisualsTab:AddGroupbox("Weapon Chams (L)")
+local ArmChamsGroup = VisualsTab:AddGroupbox("Arm Chams (R)")
+
+local MiscGroup = MiscTab:AddGroupbox("Misc & Slide Controls (L)")
+
+local CounterMainGroup = CounterTab:AddGroupbox("Counter Controls & Distances (L)")
+local CounterPatternGroup = CounterTab:AddGroupbox("Pattern Detection & Bounds (R)")
+
+-- ==========================================
+-- [서비스 및 모듈 초기화]
+-- ==========================================
+
+local repS = cloneref(game:GetService("ReplicatedStorage"))
+local plrs = cloneref(game:GetService("Players"))
+local runS = cloneref(game:GetService("RunService"))
+local ws = cloneref(game:GetService("Workspace"))
+local UIS = cloneref(game:GetService("UserInputService"))
+local lplr = plrs.LocalPlayer
+local camera = ws.CurrentCamera
+local env = (getgenv and getgenv()) or _G
+
+if type(env.ElmaHubV1Cleanup) == "function" then pcall(env.ElmaHubV1Cleanup) end
+if type(env.ElmaRivalsCleanup) == "function" then pcall(env.ElmaRivalsCleanup) end
+if type(env.AxonicRivalsCleanup) == "function" then pcall(env.AxonicRivalsCleanup) end
+
+local function safeRequire(instance)
+	if not instance then return nil end
+	local ok, result = pcall(require, instance)
+	if ok then return result end
+	return nil
+end
+
+local util = safeRequire(repS.Modules.Utility) or require(repS.Modules.Utility)
+local enum = safeRequire(repS.Modules.EnumLibrary) or require(repS.Modules.EnumLibrary)
+local FighterController = safeRequire(lplr.PlayerScripts.Controllers.FighterController) or require(lplr.PlayerScripts.Controllers.FighterController)
+local SpectateController = safeRequire(lplr.PlayerScripts.Controllers:WaitForChild("SpectateController")) or require(lplr.PlayerScripts.Controllers:WaitForChild("SpectateController"))
+local DuelController = safeRequire(lplr.PlayerScripts.Controllers:FindFirstChild("DuelController"))
+local Gun = safeRequire(lplr:WaitForChild("PlayerScripts"):WaitForChild("Modules"):WaitForChild("ItemTypes"):WaitForChild("Gun"))
+local MechanicsController = safeRequire(lplr.PlayerScripts.Controllers:FindFirstChild("MechanicsController"))
+
+local PlayerModule = require(lplr:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
+local ControlModule = PlayerModule:GetControls()
+
+getgenv().ElmaHubV1Config = {
+	Enabled = true,
+	NoRecoil_Enabled = true,
+	RageAimLink = "SilentAim",
+	SilentAimPart = "Head",
+	HeadHitChance = 100,
+
+	FireRate = 0.008,
+	RageBurst = 14,
+	RapidFire_Enabled = false,
+	WeaponSlot = "Primary",
+	EmoteID = 83194012641579,
+	StopOnMove = false,
+	FadeIn = 0.1,
+	FadeOut = 0.1,
+	Weight = 1,
+	Speed = 1,
+	AllowInvisible = true,
+
+	MaxLockDistance = 500,
+	MoveMode = "RandomTeleport",
+
+	RandomTeleport = true,
+	MinTeleportRadius = 3,
+	MaxTeleportRadius = 8,
+	HeightOffsetMin = -1,
+	HeightOffsetMax = 3,
+	BehindDistance = 5,
+	OverHeadHeight = 10,
+	DeathDropThreshold = -5.5,
+
+	OrbitSpeed = 30,
+	OrbitRadius = 6.7,
+	OrbitHeight = 15,
+
+	KnifeMode = false,
+	KnifeTargetUsername = "",
+	KnifeFollowDistance = 5,
+	KnifeHeightOffset = 0,
+	KnifeLockCamera = true,
+
+	AimbotEnabled = false,
+	SilentAimEnabled = false,
+	WallbangEnabled = false,
+	SilentAimHitChance = 100,
+	SilentAimMaxDistance = 5000000,
+	FovRadius = 150,
+	TeamCheck = false,
+	KillCheck = false,
+	WallCheck = false,
+	ImmunityCheck = true,
+	TargetPartName = "Head",
+	CustomColor = Color3.fromRGB(255, 255, 255),
+	RainbowColor = false,
+	FovFilled = true,
+	FovFillTransparency = 0.15,
+	CrosshairVisible = true,
+
+	ESP_Enabled = false,
+	ESP_Highlight = true,
+	ESP_Name = true,
+	ESP_Studs = true,
+	ESP_Tracer = false,
+	ESP_BoxTransparency = 0.5,
+	ESP_MaxDistance = 500,
+	InfJump_Enabled = false,
+	DeviceSpoofer_Active = nil,
+
+	GunChams_Enabled = false,
+	GunChams_Color = Color3.fromRGB(0, 200, 255),
+	GunChams_Material = Enum.Material.Neon,
+	GunChams_Transparency = 0,
+
+	ArmChams_Enabled = false,
+	ArmChams_Color = Color3.fromRGB(255, 255, 255),
+	ArmChams_Material = Enum.Material.ForceField,
+	ArmChams_Transparency = 0.2,
+
+	SlideBoost_Enabled = false,
+	SlideBoost_Speed = 120,
+
+	Noclip_Enabled = false,
+	DesyncNoclip_Enabled = true,
+
+	AntiAim_Enabled = false,
+	AntiAim_Yaw = "none",
+	AntiAim_Pitch = "none",
+	AntiAim_Angle = "none",
+	AntiAim_CustomAngle = 0,
+	AntiAim_MinSpeed = 10,
+	AntiAim_MaxSpeed = 20,
+	AntiAim_MinAngle = 30,
+	AntiAim_MaxAngle = 60,
+	AntiAim_RandomAngle = false,
+
+	-- VoidSpam: Desync Move Mode 유지, 적 없을 때 Void 이동 + Y좌표 흔들기, 적 발견 시 자동 양보
+	VoidSpam_Enabled = false,
+	VoidSpam_BaseY = -5000,
+	VoidSpam_JitterAmp = 180,
+	VoidSpam_JitterSpeed = 45,
+
+	MinBoundsY = 0,
+	MaxBoundsY = 50000000,
+	MaxDistanceFromTarget = 50000000,
+}
+getgenv().Config = getgenv().ElmaHubV1Config
+
+getgenv().CombatMods = getgenv().CombatMods or {
+	NoRecoil = true,
+	OriginalRecoil = nil,
+	GunModule = nil,
+}
+
+local OriginalGunRecoil = Gun and Gun._Recoil
+local hookedGunRecoil = nil
+
+local function enforceNoRecoil()
+	getgenv().ElmaHubV1Config.NoRecoil_Enabled = true
+	getgenv().CombatMods.NoRecoil = true
+end
+
+if Gun and type(OriginalGunRecoil) == "function" then
+	getgenv().CombatMods.GunModule = Gun
+	getgenv().CombatMods.OriginalRecoil = OriginalGunRecoil
+	hookedGunRecoil = function(self, multiplier)
+		enforceNoRecoil()
+		return
+	end
+	Gun._Recoil = hookedGunRecoil
+end
+enforceNoRecoil()
+
+getgenv().ElmaHubV1CounterConfig = {
+	Enabled = false,
+	FireRate = 0.0000001,
+	WeaponSlot = "Primary",
+	PreferredCounterDist = 18,
+	MinSafeDist = 13,
+	MaxEngageDist = 5000000,
+	EvadeStepDist = 14,
+	SafeHeightOffset = 5,
+	VerticalBurstThreshold = 6.5,
+	LateralBurstThreshold = 7.5,
+	VoidDropY = 5,
+	SpamWindow = 0.45,
+	SpamEventThreshold = 5,
+	MinBoundsY = 2,
+	MaxBoundsY = 5000000,
+	ArenaRadiusLimit = 5000000,
+}
+getgenv().CounterConfig = getgenv().ElmaHubV1CounterConfig
+
+getgenv().ElmaHubV1TriggerConfig = {
+	Enabled = false,
+	FireRate = 0.0005,
+	AimMode = "Crosshair",
+	MaxFOV = 140,
+	MaxDistance = 500,
+	SpreadJitter = 0.1,
+	SkipDeflecting = true,
+}
+getgenv().TriggerConfig = getgenv().ElmaHubV1TriggerConfig
+
+-- ==========================================
+-- [면역 / 타겟 헬퍼]
+-- ==========================================
+local function isRawPlayerImmune(player)
+	if not player or not player.Character then return false end
+	local char = player.Character
+	if char:FindFirstChildOfClass("ForceField") then return true end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:FindFirstChild("Attachment") then return true end
+	if player:GetAttribute("Immune") == true or char:GetAttribute("Immune") == true then return true end
+	return false
+end
+
+local function isPlayerImmune(player)
+	if not getgenv().ElmaHubV1Config.ImmunityCheck then return false end
+	return isRawPlayerImmune(player)
+end
+
+local function getSharpHeadPart(player, fallbackRoot)
+	local char = player and player.Character
+	if char then
+		local head = char:FindFirstChild("HitboxHead")
+			or char:FindFirstChild("HitboxHeadSmall")
+			or char:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then return head end
+	end
+	return fallbackRoot
+end
+
+local function getSilentAimPartForPlayer(player, fallbackRoot)
+	local cfg = getgenv().ElmaHubV1Config
+	local char = player and player.Character
+	local root = (char and char:FindFirstChild("HumanoidRootPart")) or fallbackRoot
+	if (cfg.SilentAimPart or "Head") == "HumanoidRootPart" then
+		return root or getSharpHeadPart(player, fallbackRoot)
+	end
+	local chance = math.clamp(tonumber(cfg.HeadHitChance) or 100, 0, 100)
+	if math.random(1, 100) <= chance then
+		return getSharpHeadPart(player, root)
+	end
+	return root or getSharpHeadPart(player, fallbackRoot)
+end
+
+local function isAimbotLinkedToRagebot()
+	local cfg = getgenv().ElmaHubV1Config
+	return cfg.Enabled and cfg.RageAimLink == "Aimbot"
+end
+
+local function isSilentAimLinkedToRagebot()
+	local cfg = getgenv().ElmaHubV1Config
+	return cfg.Enabled and cfg.RageAimLink == "SilentAim"
+end
+
+local function getEffectiveFovRadius()
+	local fov = tonumber(getgenv().ElmaHubV1Config.FovRadius) or 150
+	local cam = ws.CurrentCamera
+	if cam and cam.FieldOfView and cam.FieldOfView <= 60 then
+		fov = math.max(fov * 2.5, 800)
+	end
+	return fov
+end
+
+-- ==========================================
+-- [Ragebot 상태 표시 HUD]
+-- ==========================================
+local ragebotStatusText = nil
+local ragebotStatusLabel = nil
+local currentRagebotHudState = { Visible = false, Text = "", IsWaiting = false }
+
+local RAGEBOT_HUD_X_RATIO = 0.5
+local RAGEBOT_HUD_Y_RATIO = 0.72
+
+local function getLinoriaDrawingFont()
+	if Drawing and Drawing.Fonts then
+		return Drawing.Fonts.Monospace or Drawing.Fonts.Plex or Drawing.Fonts.UI or 3
+	end
+	return 3
+end
+
+if Drawing and Drawing.new then
+	pcall(function()
+		local d = Drawing.new("Text")
+		d.Text = ""
+		d.Size = 15
+		d.Center = true
+		d.Outline = true
+		d.OutlineColor = Color3.fromRGB(14, 14, 16)
+		d.Color = Color3.fromRGB(235, 235, 240)
+		d.Font = getLinoriaDrawingFont()
+		d.Transparency = 1
+		d.Visible = false
+		ragebotStatusText = d
+	end)
+end
+
+pcall(function()
+	local parentGui = (gethui and gethui()) or (lplr and lplr:FindFirstChildWhichIsA("PlayerGui"))
+	if parentGui then
+		local screenGui = Instance.new("ScreenGui")
+		screenGui.Name = "_ElmaHubV1_RagebotStatusGui"
+		screenGui.ResetOnSpawn = false
+		screenGui.IgnoreGuiInset = true
+		screenGui.DisplayOrder = 999
+		screenGui.Parent = parentGui
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = "StatusLabel"
+		lbl.AnchorPoint = Vector2.new(0.5, 0.5)
+		lbl.Position = UDim2.new(RAGEBOT_HUD_X_RATIO, 0, RAGEBOT_HUD_Y_RATIO, 0)
+		lbl.Size = UDim2.new(0, 320, 0, 24)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.Code
+		lbl.TextSize = 15
+		lbl.TextColor3 = Color3.fromRGB(235, 235, 240)
+		lbl.TextStrokeColor3 = Color3.fromRGB(14, 14, 16)
+		lbl.TextStrokeTransparency = 0
+		lbl.Text = ""
+		lbl.Visible = false
+		lbl.Parent = screenGui
+
+		ragebotStatusLabel = screenGui
+	end
+end)
+
+local function updateRagebotStatusHUD()
+	local vp = (camera and camera.ViewportSize) or Vector2.new(1280, 720)
+	local pos = Vector2.new(vp.X * RAGEBOT_HUD_X_RATIO, vp.Y * RAGEBOT_HUD_Y_RATIO)
+	local color = currentRagebotHudState.IsWaiting and Color3.fromRGB(190, 190, 200) or Color3.fromRGB(235, 235, 240)
+
+	if ragebotStatusText then
+		pcall(function()
+			ragebotStatusText.Position = pos
+			ragebotStatusText.Text = currentRagebotHudState.Text
+			ragebotStatusText.Color = color
+			ragebotStatusText.Font = getLinoriaDrawingFont()
+			ragebotStatusText.Visible = currentRagebotHudState.Visible and (currentRagebotHudState.Text ~= "")
+		end)
+	end
+
+	if ragebotStatusLabel then
+		local lbl = ragebotStatusLabel:FindFirstChild("StatusLabel")
+		if lbl then
+			lbl.Position = UDim2.new(RAGEBOT_HUD_X_RATIO, 0, RAGEBOT_HUD_Y_RATIO, 0)
+			lbl.Text = currentRagebotHudState.Text
+			lbl.TextColor3 = color
+			lbl.Visible = (not ragebotStatusText) and currentRagebotHudState.Visible and (currentRagebotHudState.Text ~= "")
+		end
+	end
+end
+
+-- ==========================================
+-- [독립형 Rapid Fire & Hazard Cleaner]
+-- ==========================================
+local rapidFireApplied = false
+local originalItemValues = {}
+
+local function applyRapidFire()
+	pcall(function()
+		loadstring([[
+if game.GameId == 6035872082 then
+    local Storage = game:GetService("ReplicatedStorage")
+    local Items = require(Storage.Modules.ItemLibrary).Items
+    local gunExceptions = { ["Sniper"] = false, ["Crossbow"] = false, ["Bow"] = false, ["RPG"] = false }
+    for name, data in pairs(Items) do
+        if typeof(data) == "table" and not gunExceptions[name] then
+            if data.ShootSpread then data.ShootSpread = 0 end
+            if data.ShootAccuracy then data.ShootAccuracy = 0 end
+            if data.ShootRecoil then data.ShootRecoil = 0 end
+            if data.ShootCooldown then data.ShootCooldown = 0.001 end
+            if data.ShootBurstCooldown then data.ShootBurstCooldown = 0.001 end
+        end
+    end
+    for name, data in pairs(Items) do
+        if typeof(data) == "table" then
+            if data.AttackCooldown then data.AttackCooldown = 0.001 end
+            if data.SwingCooldown then data.SwingCooldown = 0.001 end
+            if data.MeleeCooldown then data.MeleeCooldown = 0.001 end
+            if data.Cooldown then data.Cooldown = 0.001 end
+            if data.RecoveryTime then data.RecoveryTime = 0.001 end
+            if data.ResetTime then data.ResetTime = 0.001 end
+        end
+    end
+end
+]])()
+	end)
+end
+
+local function setRapidFireEnabled(enabled)
+	getgenv().ElmaHubV1Config.RapidFire_Enabled = enabled
+	if enabled then
+		if not rapidFireApplied then
+			pcall(function()
+				local Storage = game:GetService("ReplicatedStorage")
+				local Items = require(Storage.Modules.ItemLibrary).Items
+				local props = {
+					"ShootSpread", "ShootAccuracy", "ShootRecoil", "ShootCooldown", "ShootBurstCooldown",
+					"AttackCooldown", "SwingCooldown", "MeleeCooldown", "Cooldown", "RecoveryTime", "ResetTime"
+				}
+				for name, data in pairs(Items) do
+					if typeof(data) == "table" then
+						originalItemValues[name] = {}
+						for _, prop in ipairs(props) do
+							if data[prop] ~= nil then originalItemValues[name][prop] = data[prop] end
+						end
+					end
+				end
+			end)
+			rapidFireApplied = true
+		end
+		applyRapidFire()
+	elseif rapidFireApplied then
+		pcall(function()
+			local Storage = game:GetService("ReplicatedStorage")
+			local Items = require(Storage.Modules.ItemLibrary).Items
+			for name, saved in pairs(originalItemValues) do
+				local data = Items[name]
+				if typeof(data) == "table" and type(saved) == "table" then
+					for prop, val in pairs(saved) do data[prop] = val end
+				end
+			end
+		end)
+	end
+end
+
+local function handleDangerousItems()
+	for _, obj in ipairs(ws:GetDescendants()) do
+		local name = obj.Name:lower()
+		if name:find("kill") or name:find("lava") or name:find("death") or name:find("hazard") or name:find("damage") or name:find("chainsaw") or name:find("subspace tripmine") then
+			pcall(function()
+				if obj:IsA("BasePart") then
+					obj.CFrame = CFrame.new(obj.Position.X, -500, obj.Position.Z)
+					obj.AssemblyLinearVelocity = Vector3.zero
+					obj.AssemblyAngularVelocity = Vector3.zero
+					obj.Anchored = true
+				elseif obj:IsA("Model") then
+					local primary = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+					if primary then primary.CFrame = CFrame.new(primary.Position.X, -500, primary.Position.Z); primary.Anchored = true end
+				end
+			end)
+		end
+	end
+end
+
+task.spawn(function() while true do handleDangerousItems(); task.wait(0.5) end end)
+ws.DescendantAdded:Connect(function(obj)
+	local name = obj.Name:lower()
+	if name:find("kill") or name:find("lava") or name:find("death") or name:find("hazard") or name:find("damage") or name:find("chainsaw") or name:find("subspace tripmine") then
+		pcall(function()
+			if obj:IsA("BasePart") then
+				obj.CFrame = CFrame.new(obj.Position.X, -500, obj.Position.Z)
+				obj.AssemblyLinearVelocity = Vector3.zero
+				obj.AssemblyAngularVelocity = Vector3.zero
+				obj.Anchored = true
+			end
+		end)
+	end
+end)
+
+local slots = { Primary = 1, Secondary = 2, Melee = 3 }
+local function getSlotNumber() return slots[getgenv().ElmaHubV1Config.WeaponSlot] or 1 end
+
+task.spawn(function()
+	local localFighter = FighterController.LocalFighter
+	while not localFighter do task.wait(0.1); localFighter = FighterController.LocalFighter end
+	pcall(function() localFighter:EquipItem(getSlotNumber()) end)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if (not getgenv().ElmaHubV1Config.Enabled and not getgenv().ElmaHubV1CounterConfig.Enabled) or getgenv().ElmaHubV1Config.KnifeMode then continue end
+		local localFighter = FighterController.LocalFighter
+		if localFighter then pcall(function() localFighter:EquipItem(getSlotNumber()) end) end
+	end
+end)
+
+-- Emote Player Logic
+local CurrentTrack
+local character = lplr.Character or lplr.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local lastPosition = character.PrimaryPart and character.PrimaryPart.Position or Vector3.new()
+
+lplr.CharacterAdded:Connect(function(newCharacter)
+	character = newCharacter
+	humanoid = character:WaitForChild("Humanoid")
+	lastPosition = character.PrimaryPart and character.PrimaryPart.Position or Vector3.new()
+end)
+
+local function LoadTrack(id)
+	if CurrentTrack then CurrentTrack:Stop(0) end
+	local animId = "rbxassetid://" .. tostring(id)
+	local ok, result = pcall(function() return game:GetObjects(animId) end)
+	if ok and result and #result > 0 then
+		local anim = result[1]
+		if anim:IsA("Animation") then animId = anim.AnimationId end
+	end
+	local newAnim = Instance.new("Animation")
+	newAnim.AnimationId = animId
+	local newTrack = humanoid:LoadAnimation(newAnim)
+	newTrack.Priority = Enum.AnimationPriority.Action4
+	local weight = getgenv().ElmaHubV1Config.Weight == 0 and 0.001 or getgenv().ElmaHubV1Config.Weight
+	newTrack:Play(getgenv().ElmaHubV1Config.FadeIn, weight, getgenv().ElmaHubV1Config.Speed)
+	CurrentTrack = newTrack
+	return newTrack
+end
+
+task.spawn(function() task.wait(1); pcall(function() LoadTrack(getgenv().ElmaHubV1Config.EmoteID) end) end)
+
+-- ==========================================
+-- [Noclip + Desync Move Mode 땅 관통 연동]
+-- ==========================================
+local originalCollisionStates = {}
+local noclipSavedCollisions = {}
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+local desyncMoveActive = false
+local wasNoclipOrDesyncActive = false
+local voidSpamActiveNow = false
+
+local function saveCollisionStates()
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") and part ~= humanoidRootPart then originalCollisionStates[part] = part.CanCollide end
+	end
+end
+
+local function disableCollisionsExceptRootPart()
+	if not getgenv().ElmaHubV1Config.AllowInvisible then return end
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") and part ~= humanoidRootPart then part.CanCollide = false end
+	end
+end
+
+local function restoreCollisionStates()
+	for part, canCollide in pairs(originalCollisionStates) do
+		if part and part.Parent then part.CanCollide = canCollide end
+	end
+	originalCollisionStates = {}
+end
+
+local function isDesyncMoveModeActive()
+	local cfg = getgenv().ElmaHubV1Config
+	if not cfg or cfg.KnifeMode then return false end
+	local mode = cfg.MoveMode
+	return (cfg.Enabled == true or cfg.DesyncNoclip_Enabled == true)
+		and (mode == "RandomTeleport" or mode == "Orbit" or mode == "Behind" or mode == "OverHead")
+end
+
+local function shouldNoclipNow()
+	local cfg = getgenv().ElmaHubV1Config
+	if not cfg then return false end
+	return cfg.Noclip_Enabled or (cfg.DesyncNoclip_Enabled and desyncMoveActive) or voidSpamActiveNow
+end
+
+local function applyFullCharacterNoclip(active)
+	local char = lplr.Character
+	if not char then return end
+	if active then
+		wasNoclipOrDesyncActive = true
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				if noclipSavedCollisions[part] == nil then noclipSavedCollisions[part] = part.CanCollide end
+				part.CanCollide = false
+			end
+		end
+	elseif wasNoclipOrDesyncActive then
+		wasNoclipOrDesyncActive = false
+		for part, saved in pairs(noclipSavedCollisions) do
+			if part and part.Parent then part.CanCollide = saved end
+		end
+		table.clear(noclipSavedCollisions)
+	end
+end
+
+saveCollisionStates()
+
+runS.Stepped:Connect(function()
+	if character and character.Parent and getgenv().ElmaHubV1Config.AllowInvisible then disableCollisionsExceptRootPart() end
+	applyFullCharacterNoclip(shouldNoclipNow())
+end)
+
+lplr.CharacterAdded:Connect(function(newCharacter)
+	restoreCollisionStates()
+	table.clear(noclipSavedCollisions)
+	wasNoclipOrDesyncActive = false
+	desyncMoveActive = false
+	voidSpamActiveNow = false
+	character = newCharacter
+	humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+	saveCollisionStates()
+	task.wait(1)
+	pcall(function() LoadTrack(getgenv().ElmaHubV1Config.EmoteID) end)
+end)
+
+runS.RenderStepped:Connect(function()
+	if character.PrimaryPart then
+		if getgenv().ElmaHubV1Config.StopOnMove and CurrentTrack and CurrentTrack.IsPlaying then
+			local moved = (character.PrimaryPart.Position - lastPosition).Magnitude > 0.1
+			local jumped = humanoid and humanoid:GetState() == Enum.HumanoidStateType.Jumping
+			if moved or jumped then CurrentTrack:Stop(getgenv().ElmaHubV1Config.FadeOut); CurrentTrack = nil end
+		end
+		lastPosition = character.PrimaryPart.Position
+	end
+end)
+
+local lastFire = 0
+local deflecting = {}
+local lockedTarget = nil
+
+plrs.PlayerRemoving:Connect(function(player)
+	deflecting[player] = nil
+	if lockedTarget == player then lockedTarget = nil end
+end)
+
+local function updateDeflection()
+	if not FighterController or not FighterController.Objects then return end
+	for _, fighterObj in pairs(FighterController.Objects) do
+		local player = fighterObj.Player
+		if not player then continue end
+		if not fighterObj.Entity or not fighterObj.Entity:IsAlive() or fighterObj:Get("IsSpectating") then
+			deflecting[player] = false; continue
+		end
+		local equipped = fighterObj.EquippedItem
+		local itemName = equipped and equipped.ViewModel and equipped.ViewModel.Name or ""
+		deflecting[player] = (itemName == "Katana" or itemName == "Chainsaw") and (equipped._attack_cooldown and equipped._attack_cooldown > tick()) or false
+	end
+end
+
+local function isBaseEnemy(player)
+	if not player or player == lplr then return false end
+	if getgenv().ElmaHubV1Config.TeamCheck and player.Team and lplr.Team and player.Team == lplr.Team then return false end
+	local duel = SpectateController.CurrentDuelSubject
+	local localDueler = duel and duel:GetDueler(lplr)
+	local localTeam = localDueler and localDueler:Get("TeamID") or nil
+	if localTeam and duel and duel.Duelers then
+		for _, dueler in pairs(duel.Duelers) do
+			if dueler.Player == player then return dueler:Get("TeamID") ~= localTeam end
+		end
+	end
+	if DuelController and DuelController.GetDuel then
+		local okDuel, activeDuel = pcall(DuelController.GetDuel, DuelController, lplr)
+		if okDuel and activeDuel and activeDuel.GetDueler then
+			local okMine, myDueler = pcall(activeDuel.GetDueler, activeDuel, lplr)
+			local okTheirs, theirDueler = pcall(activeDuel.GetDueler, activeDuel, player)
+			if okMine and okTheirs and myDueler and theirDueler and myDueler.Get and theirDueler.Get then
+				local myTeam, theirTeam
+				pcall(function() myTeam = myDueler:Get("TeamID") end)
+				pcall(function() theirTeam = theirDueler:Get("TeamID") end)
+				if myTeam ~= nil and theirTeam ~= nil then return myTeam ~= theirTeam end
+			end
+		end
+	end
+	local pTeam = player:GetAttribute("TeamID")
+	local lTeam = lplr:GetAttribute("TeamID")
+	if pTeam and lTeam then return pTeam ~= lTeam end
+	return true
+end
+
+local function isEnemy(player)
+	if not isBaseEnemy(player) then return false end
+	if isPlayerImmune(player) then return false end
+	return true
+end
+
+local function isRawTargetAlive(player)
+	local pChar = player and player.Character
+	local pHum = pChar and pChar:FindFirstChildWhichIsA("Humanoid")
+	if not pHum then return false end
+	if getgenv().ElmaHubV1Config.KillCheck then return pHum.Health > 0 end
+	return pHum.Health > 0 and pHum.Health > -150
+end
+
+local function isTargetAlive(player)
+	if isPlayerImmune(player) then return false end
+	return isRawTargetAlive(player)
+end
+
+local SmartParts = {
+	"HitboxHead", "HitboxHeadSmall", "Head", "UpperTorso", "LowerTorso",
+	"HumanoidRootPart", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg",
+}
+
+local function getPreferredParts(pChar)
+	local partMode = getgenv().ElmaHubV1Config.TargetPartName or "Head"
+	if partMode == "Head" then
+		local head = pChar and (pChar:FindFirstChild("HitboxHead") or pChar:FindFirstChild("HitboxHeadSmall") or pChar:FindFirstChild("Head"))
+		if head and head:IsA("BasePart") then return { head } end
+	elseif partMode == "Smart" then
+		local list = {}
+		for _, name in ipairs(SmartParts) do
+			local part = pChar and pChar:FindFirstChild(name)
+			if part and part:IsA("BasePart") then table.insert(list, part) end
+		end
+		return list
+	end
+	local chosen = pChar and pChar:FindFirstChild(partMode)
+	if chosen and chosen:IsA("BasePart") then return { chosen } end
+	local fallback = (pChar and (pChar:FindFirstChild("HitboxHead") or pChar:FindFirstChild("HitboxHeadSmall") or pChar:FindFirstChild("Head")))
+		or (pChar and pChar:FindFirstChild("HumanoidRootPart"))
+	return fallback and { fallback } or {}
+end
+
+local function refreshRagebotHudState(activeTargetPlayer, activeRoot)
+	local cfg = getgenv().ElmaHubV1Config
+	local modeName = tostring(cfg.MoveMode or "RandomTeleport")
+	if not cfg.Enabled or cfg.KnifeMode then
+		currentRagebotHudState.Visible = false; currentRagebotHudState.Text = ""; currentRagebotHudState.IsWaiting = false; return
+	end
+	if activeTargetPlayer and activeRoot and not isPlayerImmune(activeTargetPlayer) then
+		currentRagebotHudState.Visible = true
+		currentRagebotHudState.Text = "Ragebot " .. modeName .. " [" .. tostring(cfg.RageAimLink or "None") .. "].."
+		currentRagebotHudState.IsWaiting = false
+		return
+	end
+	if cfg.VoidSpam_Enabled then
+		currentRagebotHudState.Visible = true
+		currentRagebotHudState.Text = "VoidSpam Y-Jitter (No Enemy).."
+		currentRagebotHudState.IsWaiting = true
+		return
+	end
+	if cfg.ImmunityCheck and activeRoot then
+		local maxDist = cfg.MaxLockDistance or 500
+		for _, player in ipairs(plrs:GetPlayers()) do
+			if isBaseEnemy(player) and isRawTargetAlive(player) and isRawPlayerImmune(player) then
+				local pRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if pRoot and (activeRoot.Position - pRoot.Position).Magnitude <= maxDist then
+					currentRagebotHudState.Visible = true; currentRagebotHudState.Text = "Ragebot Waiting.."; currentRagebotHudState.IsWaiting = true; return
+				end
+			end
+		end
+	end
+	currentRagebotHudState.Visible = false; currentRagebotHudState.Text = ""; currentRagebotHudState.IsWaiting = false
+end
+
+local function getTargetParts(player, myRoot)
+	if not player or not player.Parent or not isEnemy(player) then return nil, nil, nil end
+	local pChar = player.Character
+	if not pChar then return nil, nil, nil end
+	local pRoot = pChar:FindFirstChild("HumanoidRootPart")
+	local pHead = getSharpHeadPart(player, pRoot)
+	local pHum = pChar:FindFirstChildWhichIsA("Humanoid")
+	if not (pRoot and pHead and pHum) or not isTargetAlive(player) then return nil, nil, nil end
+	if myRoot then
+		local maxDist = getgenv().ElmaHubV1Config.MaxLockDistance or 500
+		if (myRoot.Position - pRoot.Position).Magnitude > maxDist then return nil, nil, nil end
+	end
+	return pRoot, pHead, pHum
+end
+
+local function findNewClosestTarget(myRoot)
+	local closestPlayer, closestRoot, closestHead = nil, nil, nil
+	local closestDist = getgenv().ElmaHubV1Config.MaxLockDistance or 500
+	for _, player in ipairs(plrs:GetPlayers()) do
+		local pRoot, pHead = getTargetParts(player, myRoot)
+		if not (pRoot and pHead) then continue end
+		local dist = myRoot and (myRoot.Position - pRoot.Position).Magnitude or 0
+		if dist < closestDist then closestDist = dist; closestPlayer = player; closestRoot = pRoot; closestHead = pHead end
+	end
+	return closestPlayer, closestRoot, closestHead
+end
+
+local function getTarget()
+	local char = lplr.Character
+	local myRoot = char and char:FindFirstChild("HumanoidRootPart")
+	if lockedTarget then
+		local pRoot, pHead = getTargetParts(lockedTarget, myRoot)
+		if pRoot and pHead then return lockedTarget, pRoot, pHead end
+		lockedTarget = nil
+	end
+	local newPlayer, newRoot, newHead = findNewClosestTarget(myRoot)
+	lockedTarget = newPlayer
+	return newPlayer, newRoot, newHead
+end
+
+local WallbangRayParams = RaycastParams.new()
+WallbangRayParams.FilterType = Enum.RaycastFilterType.Exclude
+WallbangRayParams.IgnoreWater = true
+
+local function updateWallbangRayFilter()
+	local list = {}
+	if lplr.Character then table.insert(list, lplr.Character) end
+	WallbangRayParams.FilterDescendantsInstances = list
+end
+updateWallbangRayFilter()
+lplr.CharacterAdded:Connect(function() task.defer(updateWallbangRayFilter) end)
+
+local function rawVisibleFrom(origin, targetChar, part)
+	if not (origin and targetChar and part) then return false end
+	updateWallbangRayFilter()
+	local result = ws:Raycast(origin, part.Position - origin, WallbangRayParams)
+	return not result or result.Instance:IsDescendantOf(targetChar)
+end
+
+local function hasAimbotLineOfSight(originPos, targetChar, targetPart)
+	if not getgenv().ElmaHubV1Config.WallCheck then return true end
+	if not (originPos and targetChar and targetPart) then return false end
+	local rParams = RaycastParams.new()
+	rParams.FilterType = Enum.RaycastFilterType.Blacklist
+	rParams.FilterDescendantsInstances = { lplr.Character, targetChar }
+	local offset = targetPart.Position - originPos
+	local dist = offset.Magnitude
+	if dist <= 0 then return false end
+	local result = ws:Raycast(originPos, offset.Unit * dist, rParams)
+	return not result or not result.Instance or result.Instance:IsDescendantOf(targetChar)
+end
+
+-- ==========================================
+-- [Device Spoofer]
+-- ==========================================
+local SetControlsRemote = nil
+pcall(function()
+	SetControlsRemote = repS:WaitForChild("Remotes", 5):WaitForChild("Replication", 5):WaitForChild("Fighter", 5):WaitForChild("SetControls", 5)
+end)
+
+local function spoofDevice(deviceValue)
+	if not SetControlsRemote then return end
+	pcall(function() SetControlsRemote:FireServer(deviceValue) end)
+end
+
+local function reapplySpooferOnLoad()
+	if getgenv().ElmaHubV1Config.DeviceSpoofer_Active then
+		task.wait(1.5)
+		spoofDevice(getgenv().ElmaHubV1Config.DeviceSpoofer_Active)
+	end
+end
+
+lplr.CharacterAdded:Connect(function(newChar)
+	newChar.ChildAdded:Connect(function(child)
+		if child.Name == "HumanoidRootPart" then reapplySpooferOnLoad() end
+	end)
+end)
+
+-- ==========================================
+-- [Drawing FOV, Crosshair, Tracer]
+-- ==========================================
+local FOVCircle, FOVFill, ElmaHubV1_CrosshairLine1, ElmaHubV1_CrosshairLine2 = nil, nil, nil, nil
+local tracerLines = {}
+
+if Drawing and Drawing.new then
+	FOVCircle = Drawing.new("Circle"); FOVCircle.Thickness = 1.5; FOVCircle.Filled = false; FOVCircle.NumSides = 64
+	FOVFill = Drawing.new("Circle"); FOVFill.Filled = true; FOVFill.NumSides = 64
+	ElmaHubV1_CrosshairLine1 = Drawing.new("Line"); ElmaHubV1_CrosshairLine1.Thickness = 1.5
+	ElmaHubV1_CrosshairLine2 = Drawing.new("Line"); ElmaHubV1_CrosshairLine2.Thickness = 1.5
+end
+
+local function getTracerLine(player)
+	if tracerLines[player] then return tracerLines[player] end
+	if not (Drawing and Drawing.new) then return nil end
+	local ok, line = pcall(function()
+		local d = Drawing.new("Line"); d.Thickness = 1.5; d.Color = Color3.fromRGB(255, 255, 255); d.Transparency = 1; d.Visible = false; return d
+	end)
+	if ok and line then tracerLines[player] = line; return line end
+	return nil
+end
+
+local function hideTracerLines()
+	for _, line in pairs(tracerLines) do pcall(function() line.Visible = false end) end
+end
+
+plrs.PlayerRemoving:Connect(function(player)
+	local line = tracerLines[player]
+	if line then tracerLines[player] = nil; pcall(function() line.Visible = false; line:Remove() end) end
+end)
+
+local function updateTracer()
+	camera = ws.CurrentCamera
+	if not getgenv().ElmaHubV1Config.ESP_Enabled or not getgenv().ElmaHubV1Config.ESP_Tracer or not camera then hideTracerLines(); return end
+	local localRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	if not localRoot then hideTracerLines(); return end
+	local vp = camera.ViewportSize
+	local origin = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+	local seen = {}
+	for _, player in ipairs(plrs:GetPlayers()) do
+		if player == lplr or not isEnemy(player) then continue end
+		local pChar = player.Character
+		local pHum = pChar and pChar:FindFirstChildOfClass("Humanoid")
+		local pRoot = pChar and pChar:FindFirstChild("HumanoidRootPart")
+		if pHum and pHum.Health > 0 and pRoot then
+			if (pRoot.Position - localRoot.Position).Magnitude <= getgenv().ElmaHubV1Config.ESP_MaxDistance then
+				local pHead = getSharpHeadPart(player, pRoot)
+				local ok, sp = pcall(function() return camera:WorldToViewportPoint(pHead and pHead.Position or pRoot.Position) end)
+				if ok and sp.Z > 0 then
+					local line = getTracerLine(player)
+					if line then line.From = origin; line.To = Vector2.new(sp.X, sp.Y); line.Visible = true; seen[player] = true end
+				end
+			end
+		end
+	end
+	for player, line in pairs(tracerLines) do if not seen[player] then pcall(function() line.Visible = false end) end end
+end
+
+-- ==========================================
+-- [ESP 로직]
+-- ==========================================
+local ESP_BOX_COLOR = Color3.fromRGB(255, 255, 255)
+local ESP_GUI_WIDTH, ESP_GUI_HEIGHT = 220, 58
+local HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT = 120, 7
+
+local function makeCorner(parent, radius)
+	local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, radius); c.Parent = parent; return c
+end
+
+local function removeESPObjects(char)
+	if not char then return end
+	for _, name in ipairs({ "ESP_Highlight", "ESP_Billboard", "ESP_HealthBar", "HealthBackground", "HealthOutline" }) do
+		local obj = char:FindFirstChild(name)
+		if obj then pcall(function() obj:Destroy() end) end
+	end
+end
+
+local function createESPBillboard(char, head)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "ESP_Billboard"; billboard.Adornee = head; billboard.AlwaysOnTop = true; billboard.LightInfluence = 0
+	billboard.MaxDistance = getgenv().ElmaHubV1Config.ESP_MaxDistance; billboard.Size = UDim2.fromOffset(ESP_GUI_WIDTH, ESP_GUI_HEIGHT)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.7, 0); billboard.ClipsDescendants = false; billboard.Parent = char
+
+	local healthOutline = Instance.new("Frame")
+	healthOutline.Name = "HealthOutline"; healthOutline.Position = UDim2.fromOffset((ESP_GUI_WIDTH - HEALTH_BAR_WIDTH) / 2 - 1, 1)
+	healthOutline.Size = UDim2.fromOffset(HEALTH_BAR_WIDTH + 2, HEALTH_BAR_HEIGHT + 2); healthOutline.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	healthOutline.BackgroundTransparency = 0.15; healthOutline.BorderSizePixel = 0; healthOutline.ZIndex = 5; healthOutline.Parent = billboard
+	makeCorner(healthOutline, 4)
+
+	local healthBackground = Instance.new("Frame")
+	healthBackground.Name = "HealthBackground"; healthBackground.Position = UDim2.fromOffset(1, 1); healthBackground.Size = UDim2.fromOffset(HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT)
+	healthBackground.BackgroundColor3 = Color3.fromRGB(35, 35, 35); healthBackground.BorderSizePixel = 0; healthBackground.ZIndex = 6; healthBackground.Parent = healthOutline
+	makeCorner(healthBackground, 3)
+
+	local healthBar = Instance.new("Frame")
+	healthBar.Name = "ESP_HealthBar"; healthBar.Position = UDim2.fromOffset(0, 0); healthBar.Size = UDim2.fromOffset(HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT)
+	healthBar.BackgroundColor3 = Color3.fromRGB(0, 220, 80); healthBar.BorderSizePixel = 0; healthBar.ZIndex = 7; healthBar.Parent = healthBackground
+	makeCorner(healthBar, 3)
+
+	local infoLabel = Instance.new("TextLabel")
+	infoLabel.Name = "ESP_Info"; infoLabel.Position = UDim2.fromOffset(0, 14); infoLabel.Size = UDim2.fromOffset(ESP_GUI_WIDTH, 22)
+	infoLabel.BackgroundTransparency = 1; infoLabel.Font = Enum.Font.GothamBold; infoLabel.TextSize = 14; infoLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	infoLabel.TextStrokeTransparency = 0.45; infoLabel.TextXAlignment = Enum.TextXAlignment.Center; infoLabel.TextYAlignment = Enum.TextYAlignment.Center
+	infoLabel.Text = ""; infoLabel.ZIndex = 8; infoLabel.Parent = billboard
+	return billboard
+end
+
+local function updateESP()
+	if not getgenv().ElmaHubV1Config.ESP_Enabled then
+		for _, player in ipairs(plrs:GetPlayers()) do if player ~= lplr and player.Character then removeESPObjects(player.Character) end end
+		return
+	end
+	local localRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	if not localRoot then return end
+	for _, player in ipairs(plrs:GetPlayers()) do
+		if player == lplr then continue end
+		local pChar = player.Character
+		if not pChar then continue end
+		if not isEnemy(player) then removeESPObjects(pChar); continue end
+		local pHum = pChar:FindFirstChildOfClass("Humanoid")
+		local pRoot = pChar:FindFirstChild("HumanoidRootPart")
+		local pHead = getSharpHeadPart(player, pRoot)
+		if not pHum or pHum.Health <= 0 or not pRoot or not pHead then removeESPObjects(pChar); continue end
+		local dist = (pRoot.Position - localRoot.Position).Magnitude
+		if dist > getgenv().ElmaHubV1Config.ESP_MaxDistance then removeESPObjects(pChar); continue end
+
+		local highlight = pChar:FindFirstChild("ESP_Highlight")
+		if getgenv().ElmaHubV1Config.ESP_Highlight then
+			if not highlight then
+				highlight = Instance.new("Highlight"); highlight.Name = "ESP_Highlight"; highlight.Adornee = pChar
+				highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop; highlight.Parent = pChar
+			end
+			highlight.FillColor = ESP_BOX_COLOR; highlight.FillTransparency = getgenv().ElmaHubV1Config.ESP_BoxTransparency
+			highlight.OutlineColor = ESP_BOX_COLOR; highlight.OutlineTransparency = 0; highlight.Enabled = true
+		elseif highlight then highlight:Destroy() end
+
+		local billboard = pChar:FindFirstChild("ESP_Billboard")
+		if not billboard or not billboard:IsA("BillboardGui") then
+			if billboard then billboard:Destroy() end
+			billboard = createESPBillboard(pChar, pHead)
+		end
+		billboard.Adornee = pHead; billboard.MaxDistance = getgenv().ElmaHubV1Config.ESP_MaxDistance; billboard.Enabled = true
+
+		local healthBar = billboard:FindFirstChild("HealthOutline")
+			and billboard.HealthOutline:FindFirstChild("HealthBackground")
+			and billboard.HealthOutline.HealthBackground:FindFirstChild("ESP_HealthBar")
+		if healthBar then
+			local hpPct = math.clamp(pHum.Health / math.max(pHum.MaxHealth, 1), 0, 1)
+			healthBar.Size = UDim2.fromOffset(math.max(0, math.floor(HEALTH_BAR_WIDTH * hpPct)), HEALTH_BAR_HEIGHT)
+			healthBar.BackgroundColor3 = hpPct > 0.6 and Color3.fromRGB(0, 220, 80) or (hpPct > 0.3 and Color3.fromRGB(255, 190, 0) or Color3.fromRGB(235, 45, 45))
+		end
+
+		local infoLabel = billboard:FindFirstChild("ESP_Info")
+		if infoLabel then
+			local showName, showStuds = getgenv().ElmaHubV1Config.ESP_Name, getgenv().ElmaHubV1Config.ESP_Studs
+			if showName and showStuds then infoLabel.Text = player.Name .. " | " .. string.format("%.1f studs", dist); infoLabel.Visible = true
+			elseif showName then infoLabel.Text = player.Name; infoLabel.Visible = true
+			elseif showStuds then infoLabel.Text = string.format("%.1f studs", dist); infoLabel.Visible = true
+			else infoLabel.Text = ""; infoLabel.Visible = false end
+		end
+	end
+end
+
+task.spawn(function() while true do task.wait(0.15); pcall(updateESP) end end)
+
+-- ==========================================
+-- [Weapon & Arm Chams]
+-- ==========================================
+local ChamsMaterials = { "ForceField", "Neon", "SmoothPlastic", "Glass", "Ice", "Plastic", "Wood", "Marble", "Granite", "Brick", "Concrete", "Slate", "Foil" }
+local ChamsColorPresets = { Cyan = Color3.fromRGB(0, 200, 255), White = Color3.fromRGB(255, 255, 255), Red = Color3.fromRGB(255, 65, 65), Green = Color3.fromRGB(70, 255, 130), Purple = Color3.fromRGB(175, 95, 255), Yellow = Color3.fromRGB(255, 220, 75) }
+local ChamsColorNames = { "Cyan", "White", "Red", "Green", "Purple", "Yellow" }
+local OriginalChamsProps = {}
+local CHAMS_EXCLUDED_KEYWORDS = { "hitbox", "collision", "trigger", "proxy" }
+local CHAMS_ARM_SKIP_KEYWORDS = { "handguard", "handle", "foregrip", "charm", "armor" }
+
+local function isChamsExcludedPart(part)
+	if not part or not part:IsA("BasePart") or part.Transparency >= 0.99 then return true end
+	local lower = part.Name:lower()
+	for _, word in ipairs(CHAMS_EXCLUDED_KEYWORDS) do if lower:find(word, 1, true) then return true end end
+	return false
+end
+
+local function isChamsArmPart(part, model)
+	local modelName = model.Name:lower()
+	if (modelName:find("arms", 1, true) or modelName:find("glove", 1, true)) and not modelName:find("charm", 1, true) then return true end
+	local current = part.Parent
+	while current and current ~= model do
+		local n = current.Name:lower()
+		if n:find("glove", 1, true) or n:find("sleeve", 1, true) or (n:find("arm", 1, true) and not n:find("armor", 1, true)) then return true end
+		current = current.Parent
+	end
+	local pName = part.Name:lower()
+	for _, skip in ipairs(CHAMS_ARM_SKIP_KEYWORDS) do if pName:find(skip, 1, true) then return false end end
+	return pName:find("arm", 1, true) or pName:find("hand", 1, true) or pName:find("glove", 1, true) or pName:find("sleeve", 1, true) or pName:find("finger", 1, true) or pName:find("wrist", 1, true)
+end
+
+local function saveChamsOriginal(part)
+	if OriginalChamsProps[part] then return end
+	local data = { Material = part.Material, Color = part.Color, Transparency = part.Transparency, Reflectance = part.Reflectance, Textures = {}, SurfaceAppearances = {} }
+	if part:IsA("MeshPart") then data.TextureID = part.TextureID end
+	for _, child in ipairs(part:GetChildren()) do
+		if child:IsA("Texture") or child:IsA("Decal") then data.Textures[child] = child.Transparency
+		elseif child:IsA("SurfaceAppearance") then table.insert(data.SurfaceAppearances, child:Clone()) end
+	end
+	OriginalChamsProps[part] = data
+end
+
+local function restoreChamsOriginal(part)
+	local data = OriginalChamsProps[part]
+	if not data then return end
+	pcall(function()
+		part.Material = data.Material; part.Color = data.Color; part.Transparency = data.Transparency; part.Reflectance = data.Reflectance
+		if part:IsA("MeshPart") and data.TextureID ~= nil then part.TextureID = data.TextureID end
+		for tex, trans in pairs(data.Textures) do if tex and tex.Parent then tex.Transparency = trans end end
+		for _, sa in ipairs(data.SurfaceAppearances) do if sa and not part:FindFirstChild(sa.Name) then sa:Clone().Parent = part end end
+	end)
+	OriginalChamsProps[part] = nil
+end
+
+local function applyChamToPart(part, color, material, transparency)
+	saveChamsOriginal(part)
+	pcall(function()
+		part.Material = material; part.Color = color; part.Transparency = math.clamp(transparency, 0, 1); part.Reflectance = 0; part.LocalTransparencyModifier = 0
+		if part:IsA("MeshPart") then part.TextureID = "" end
+		for _, child in ipairs(part:GetDescendants()) do
+			if child:IsA("SurfaceAppearance") or child:IsA("WrapLayer") then child:Destroy()
+			elseif child:IsA("Texture") or child:IsA("Decal") then child.Transparency = 1
+			elseif child:IsA("SpecialMesh") then child.TextureId = ""; child.VertexColor = Vector3.new(color.R, color.G, color.B) end
+		end
+	end)
+end
+
+local function restoreAllChams()
+	for part in pairs(OriginalChamsProps) do
+		if part and part.Parent then restoreChamsOriginal(part) else OriginalChamsProps[part] = nil end
+	end
+end
+
+runS.RenderStepped:Connect(function()
+	local cfg = getgenv().ElmaHubV1Config
+	if not cfg.GunChams_Enabled and not cfg.ArmChams_Enabled then return end
+	local fp = ws:FindFirstChild("ViewModels") and ws.ViewModels:FindFirstChild("FirstPerson")
+	if not fp then return end
+	local activeParts = {}
+	for _, model in ipairs(fp:GetChildren()) do
+		if model:IsA("Model") then
+			for _, part in ipairs(model:GetDescendants()) do
+				if not isChamsExcludedPart(part) then
+					local arm = isChamsArmPart(part, model)
+					if arm and cfg.ArmChams_Enabled then activeParts[part] = true; applyChamToPart(part, cfg.ArmChams_Color, cfg.ArmChams_Material, cfg.ArmChams_Transparency)
+					elseif (not arm) and cfg.GunChams_Enabled then activeParts[part] = true; applyChamToPart(part, cfg.GunChams_Color, cfg.GunChams_Material, cfg.GunChams_Transparency)
+					elseif OriginalChamsProps[part] then restoreChamsOriginal(part) end
+				end
+			end
+		end
+	end
+	for part in pairs(OriginalChamsProps) do
+		if not part or not part.Parent or not activeParts[part] then
+			if part and part.Parent then restoreChamsOriginal(part) else OriginalChamsProps[part] = nil end
+		end
+	end
+end)
+
+-- ==========================================
+-- [Triggerbot]
+-- ==========================================
+local function getTriggerTarget()
+	local char = lplr.Character
+	local myRoot = char and char:FindFirstChild("HumanoidRootPart")
+	local activeCam = ws.CurrentCamera
+	if not myRoot or not activeCam then return nil, nil, nil end
+	local cfg = getgenv().ElmaHubV1TriggerConfig
+	local bestPlayer, bestRoot, bestHead = nil, nil, nil
+	local bestScore = cfg.AimMode == "Crosshair" and cfg.MaxFOV or cfg.MaxDistance
+	local screenCenter = Vector2.new(activeCam.ViewportSize.X * 0.5, activeCam.ViewportSize.Y * 0.5)
+	for _, player in ipairs(plrs:GetPlayers()) do
+		if not isEnemy(player) then continue end
+		local pChar = player.Character
+		local pRoot = pChar and pChar:FindFirstChild("HumanoidRootPart")
+		local pHead = getSharpHeadPart(player, pRoot)
+		local pHum = pChar and pChar:FindFirstChildWhichIsA("Humanoid")
+		if not (pRoot and pHead and pHum) or pHum.Health <= 0 or pHum.Health <= -150 then continue end
+		local worldDist = (myRoot.Position - pRoot.Position).Magnitude
+		if worldDist > cfg.MaxDistance then continue end
+		if cfg.AimMode == "Crosshair" then
+			local screenPos, onScreen = activeCam:WorldToViewportPoint(pHead.Position)
+			if not onScreen or screenPos.Z <= 0 then continue end
+			local pixelDist = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+			if pixelDist < bestScore then bestScore = pixelDist; bestPlayer = player; bestRoot = pRoot; bestHead = pHead end
+		elseif worldDist < bestScore then bestScore = worldDist; bestPlayer = player; bestRoot = pRoot; bestHead = pHead end
+	end
+	return bestPlayer, bestRoot, bestHead
+end
+
+local lastTriggerFire = 0
+local trigChar1, trigChar0, trigChar2, trigChar3 = string.char(1), string.char(0), string.char(2), string.char(3)
+
+runS.Heartbeat:Connect(function()
+	local cfg = getgenv().ElmaHubV1TriggerConfig
+	if not cfg.Enabled then return end
+	updateDeflection()
+	local targetPlayer, targetRoot, targetHead = getTriggerTarget()
+	if not targetPlayer or not targetRoot or not targetHead then return end
+	if cfg.SkipDeflecting and deflecting[targetPlayer] then return end
+	local char = lplr.Character
+	local myRoot = char and char:FindFirstChild("HumanoidRootPart")
+	local activeCam = ws.CurrentCamera
+	if not myRoot or not activeCam or not FighterController or not FighterController.LocalFighter then return end
+	local item = FighterController.LocalFighter.EquippedItem
+	if not item then return end
+	local now = tick()
+	if now - lastTriggerFire < cfg.FireRate then return end
+	lastTriggerFire = now
+	local originPos = activeCam.CFrame and activeCam.CFrame.Position or myRoot.Position
+	local targetPos = targetHead.Position
+	local aimCF = CFrame.lookAt(originPos, targetPos)
+	local jitterRange = cfg.SpreadJitter
+	local aimedPos = targetPos + Vector3.new((math.random() - 0.5) * jitterRange, (math.random() - 0.5) * jitterRange, (math.random() - 0.5) * jitterRange)
+	local cameradata = { [trigChar1] = { [trigChar0] = util:EncodeCFrame(aimCF), [trigChar1] = util:EncodeCFrame(targetHead.CFrame), [trigChar2] = targetHead, [trigChar3] = util:EncodeCFrame(targetHead.CFrame:ToObjectSpace(CFrame.new(aimedPos))) } }
+	pcall(function() repS.Remotes.Replication.Fighter.UseItem:FireServer(item:Get("ObjectID"), enum:ToEnum("StartShooting"), cameradata, nil) end)
+end)
+
+-- ==========================================
+-- [FOV / Silent Aim / Wallbang / Aimbot]
+-- ==========================================
+local function getPartMetricsFromCenter(part)
+	camera = ws.CurrentCamera
+	if not camera or not part or not part.Parent then return nil, nil end
+	local screenPos, onScreen = camera:WorldToViewportPoint(part.Position)
+	if not onScreen or screenPos.Z <= 0 then return nil, nil end
+	local vp = camera.ViewportSize
+	local center = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+	return (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude, (part.Position - camera.CFrame.Position).Magnitude
+end
+
+local function bestPartInFov(player, maxWorldDist, requireAimbotLoS)
+	local pChar = player and player.Character
+	camera = ws.CurrentCamera
+	if not pChar or not camera then return nil, nil, nil end
+	local origin = camera.CFrame.Position
+	local fovLimit = getEffectiveFovRadius()
+	local partMode = getgenv().ElmaHubV1Config.TargetPartName or "Head"
+	local candidates = getPreferredParts(pChar)
+	local bestPart, bestScreenDist, bestWorldDist, bestScore = nil, nil, nil, math.huge
+	for _, part in ipairs(candidates) do
+		local screenDist, worldDist = getPartMetricsFromCenter(part)
+		if screenDist and worldDist <= maxWorldDist and screenDist <= fovLimit and (not requireAimbotLoS or hasAimbotLineOfSight(origin, pChar, part)) then
+			local penalty = 0
+			if part.Name == "HitboxHead" or part.Name == "HitboxHeadSmall" or part.Name == "Head" then penalty = -6
+			elseif partMode == "Smart" then penalty = (part.Name == "UpperTorso") and 1.5 or ((part.Name == "LowerTorso" or part.Name == "HumanoidRootPart") and 3 or 6) end
+			local score = screenDist + penalty
+			if score < bestScore then bestScore = score; bestPart = part; bestScreenDist = screenDist; bestWorldDist = worldDist end
+		end
+	end
+	return bestPart, bestScreenDist, bestWorldDist
+end
+
+local function getClosestPlayerInFov(maxWorldDist, requireAimbotLoS)
+	local bestPlayer, bestPart, bestScore = nil, nil, math.huge
+	for _, player in ipairs(plrs:GetPlayers()) do
+		if isEnemy(player) and isTargetAlive(player) then
+			local part, screenDist, worldDist = bestPartInFov(player, maxWorldDist, requireAimbotLoS)
+			if part then
+				local score = screenDist + worldDist * 0.035
+				if score < bestScore then bestScore = score; bestPlayer = player; bestPart = part end
+			end
+		end
+	end
+	return bestPlayer, bestPart
+end
+
+local function getClosestPlayerForAimbot()
+	if not (getgenv().ElmaHubV1Config.AimbotEnabled or isAimbotLinkedToRagebot()) then return nil end
+	if isAimbotLinkedToRagebot() and lockedTarget then
+		local _, pHead = getTargetParts(lockedTarget, lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart"))
+		if pHead then return pHead end
+	end
+	local _, part = getClosestPlayerInFov(50000000, true)
+	return part
+end
+
+local function getSilentOrWallbangTarget()
+	local cfg = getgenv().ElmaHubV1Config
+	local silentOn = cfg.SilentAimEnabled or isSilentAimLinkedToRagebot()
+	if not silentOn and not cfg.WallbangEnabled then return nil, nil end
+	if math.random(1, 100) > (tonumber(cfg.SilentAimHitChance) or 100) then return nil, nil end
+	if isSilentAimLinkedToRagebot() and lockedTarget then
+		local pRoot, pHead = getTargetParts(lockedTarget, lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart"))
+		if pRoot and pHead then return lockedTarget, getSilentAimPartForPlayer(lockedTarget, pRoot) end
+	end
+	local player, part = getClosestPlayerInFov(tonumber(cfg.SilentAimMaxDistance) or 5000000, false)
+	if player and silentOn then
+		local pRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		part = getSilentAimPartForPlayer(player, pRoot or part)
+	end
+	return player, part
+end
+
+local ShotOffset = util and util:EncodeCFrame(CFrame.new()) or nil
+local ShotKey0, ShotKey1, ShotKey2, ShotKey3 = utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3)
+
+local function buildSilentShotPayload(originPos, targetPart)
+	if not util or not targetPart then return nil end
+	local aimCFrame = util:EncodeCFrame(CFrame.lookAt(originPos, targetPart.Position))
+	return { [ShotKey0] = aimCFrame, [ShotKey1] = aimCFrame, [ShotKey2] = targetPart, [ShotKey3] = ShotOffset or util:EncodeCFrame(CFrame.new()) }
+end
+
+local function writeShotPayload(cameraData, payload)
+	if not payload then return cameraData end
+	if type(cameraData) ~= "table" then return payload end
+	local inner = cameraData[ShotKey1]
+	if type(inner) == "table" and (inner[ShotKey0] ~= nil or inner[ShotKey2] ~= nil) then
+		inner[ShotKey0], inner[ShotKey1], inner[ShotKey2], inner[ShotKey3] = payload[ShotKey0], payload[ShotKey1], payload[ShotKey2], payload[ShotKey3]
+		return cameraData
+	end
+	cameraData[ShotKey0], cameraData[ShotKey1], cameraData[ShotKey2], cameraData[ShotKey3] = payload[ShotKey0], payload[ShotKey1], payload[ShotKey2], payload[ShotKey3]
+	return cameraData
+end
+
+-- ==========================================
+-- [Wallbang Desync]
+-- ==========================================
+local WallbangRuntime = { Active = false, TargetPlayer = nil, Connection = nil, StopTask = nil, RestoreName = "_ElmaHubV1WallbangRestore", PendingRoot = nil, PendingCFrame = nil, PendingVelocity = nil, PendingRotVelocity = nil }
+
+local function restoreWallbangFrame()
+	pcall(function() runS:UnbindFromRenderStep(WallbangRuntime.RestoreName) end)
+	local root = WallbangRuntime.PendingRoot
+	if root and root.Parent and WallbangRuntime.PendingCFrame then
+		pcall(function()
+			root.CFrame = WallbangRuntime.PendingCFrame
+			if WallbangRuntime.PendingVelocity then root.Velocity = WallbangRuntime.PendingVelocity; root.AssemblyLinearVelocity = WallbangRuntime.PendingVelocity end
+			if WallbangRuntime.PendingRotVelocity then root.RotVelocity = WallbangRuntime.PendingRotVelocity; root.AssemblyAngularVelocity = WallbangRuntime.PendingRotVelocity end
+		end)
+	end
+	WallbangRuntime.PendingRoot, WallbangRuntime.PendingCFrame, WallbangRuntime.PendingVelocity, WallbangRuntime.PendingRotVelocity = nil, nil, nil, nil
+end
+
+local function stopWallbangDesync()
+	WallbangRuntime.Active = false; WallbangRuntime.TargetPlayer = nil
+	if WallbangRuntime.Connection then pcall(function() WallbangRuntime.Connection:Disconnect() end); WallbangRuntime.Connection = nil end
+	if WallbangRuntime.StopTask then pcall(task.cancel, WallbangRuntime.StopTask); WallbangRuntime.StopTask = nil end
+	restoreWallbangFrame()
+end
+
+local function startWallbangDesync(targetPlayer)
+	if not getgenv().ElmaHubV1Config.WallbangEnabled or isPlayerImmune(targetPlayer) then return false, false end
+	if WallbangRuntime.Active and WallbangRuntime.TargetPlayer == targetPlayer then return true, false end
+	stopWallbangDesync()
+	local root = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	local targetRoot = targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not root or not targetRoot then return false, false end
+	WallbangRuntime.Active = true; WallbangRuntime.TargetPlayer = targetPlayer
+	WallbangRuntime.Connection = runS.Heartbeat:Connect(function()
+		if not WallbangRuntime.Active or not getgenv().ElmaHubV1Config.WallbangEnabled or isPlayerImmune(targetPlayer) then stopWallbangDesync(); return end
+		local myRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+		local enemyRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if not myRoot or not enemyRoot then stopWallbangDesync(); return end
+		restoreWallbangFrame()
+		WallbangRuntime.PendingRoot, WallbangRuntime.PendingCFrame, WallbangRuntime.PendingVelocity, WallbangRuntime.PendingRotVelocity = myRoot, myRoot.CFrame, myRoot.Velocity, myRoot.RotVelocity
+		myRoot.CFrame = enemyRoot.CFrame * CFrame.new(0, -5, 0)
+		runS:BindToRenderStep(WallbangRuntime.RestoreName, 101, restoreWallbangFrame)
+	end)
+	return true, true
+end
+
+local function keepWallbangAlive(targetPlayer)
+	local ok, startedNow = startWallbangDesync(targetPlayer)
+	if not ok then return false, false end
+	if WallbangRuntime.StopTask then pcall(task.cancel, WallbangRuntime.StopTask) end
+	WallbangRuntime.StopTask = task.delay(0.22, function() WallbangRuntime.StopTask = nil; stopWallbangDesync() end)
+	return true, startedNow
+end
+
+local function buildWallbangPayload(targetPart)
+	local targetPosition = targetPart.Position
+	local aimCFrame = util:EncodeCFrame(CFrame.lookAt(targetPosition - Vector3.new(0, 5, 0), targetPosition))
+	return { [ShotKey0] = aimCFrame, [ShotKey1] = aimCFrame, [ShotKey2] = targetPart, [ShotKey3] = ShotOffset or util:EncodeCFrame(CFrame.new()) }
+end
+
+local OriginalGunStartShooting = Gun and Gun.StartShooting
+local function hookedGunStartShooting(self, ...)
+	local results = table.pack(OriginalGunStartShooting(self, ...))
+	if not self or not self.ClientFighter or not self.ClientFighter.IsLocalPlayer then return table.unpack(results, 1, results.n) end
+	if results[1] ~= true or results[2] ~= "StartShooting" then return table.unpack(results, 1, results.n) end
+	local cfg = getgenv().ElmaHubV1Config
+	local silentOn = cfg.SilentAimEnabled or isSilentAimLinkedToRagebot()
+	if not cfg.WallbangEnabled and not silentOn then stopWallbangDesync(); return table.unpack(results, 1, results.n) end
+	if math.random(1, 100) > (tonumber(cfg.SilentAimHitChance) or 100) then stopWallbangDesync(); return table.unpack(results, 1, results.n) end
+	local targetPlayer, part = getSilentOrWallbangTarget()
+	local root = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	if not targetPlayer or not part or not part.Parent or not root or isPlayerImmune(targetPlayer) then stopWallbangDesync(); return table.unpack(results, 1, results.n) end
+	local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+	part = silentOn and getSilentAimPartForPlayer(targetPlayer, targetRoot or part) or getSharpHeadPart(targetPlayer, part)
+	if cfg.WallbangEnabled and not rawVisibleFrom(root.Position, targetPlayer.Character, part) then
+		local ok, startedNow = keepWallbangAlive(targetPlayer)
+		if ok then
+			if startedNow then task.wait(0.10) end
+			if WallbangRuntime.Active and part.Parent and util then
+				results[3] = writeShotPayload(results[3], buildWallbangPayload(part)); results[4] = true; results.n = math.max(results.n, 4)
+				return table.unpack(results, 1, results.n)
+			end
+		end
+	else stopWallbangDesync() end
+	if silentOn and util then
+		local originPos = (ws.CurrentCamera and ws.CurrentCamera.CFrame.Position) or root.Position
+		if originPos then results[3] = writeShotPayload(results[3], buildSilentShotPayload(originPos, part)) end
+	end
+	return table.unpack(results, 1, results.n)
+end
+if Gun and type(OriginalGunStartShooting) == "function" and util then Gun.StartShooting = hookedGunStartShooting end
+
+-- ==========================================
+-- [Knife Mode / Slide Boost / Anti Aim]
+-- ==========================================
+local function getKnifeRoot(player) return player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") end
+local function findKnifeTarget()
+	local targetName = getgenv().ElmaHubV1Config.KnifeTargetUsername or ""
+	if targetName ~= "" then
+		local lower = string.lower(targetName)
+		for _, plr in ipairs(plrs:GetPlayers()) do
+			if plr ~= lplr and not isPlayerImmune(plr) and (string.find(string.lower(plr.Name), lower, 1, true) or string.find(string.lower(plr.DisplayName), lower, 1, true)) then return plr end
+		end
+		return nil
+	end
+	local myRoot = getKnifeRoot(lplr)
+	if not myRoot then return nil end
+	local closestPlayer, shortestDist = nil, math.huge
+	for _, plr in ipairs(plrs:GetPlayers()) do
+		if plr ~= lplr and not isPlayerImmune(plr) then
+			local otherRoot = getKnifeRoot(plr)
+			if otherRoot then
+				local dist = (otherRoot.Position - myRoot.Position).Magnitude
+				if dist < shortestDist then shortestDist = dist; closestPlayer = plr end
+			end
+		end
+	end
+	return closestPlayer
+end
+
+runS.RenderStepped:Connect(function()
+	if not getgenv().ElmaHubV1Config.KnifeMode then return end
+	pcall(function()
+		local myRoot, targetRoot = getKnifeRoot(lplr), getKnifeRoot(findKnifeTarget())
+		if not myRoot or not targetRoot then return end
+		local lookDir = targetRoot.CFrame.LookVector.Unit
+		local behindPos = targetRoot.Position - (lookDir * getgenv().ElmaHubV1Config.KnifeFollowDistance) + Vector3.new(0, getgenv().ElmaHubV1Config.KnifeHeightOffset, 0)
+		myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+		myRoot.CFrame = CFrame.lookAt(behindPos, behindPos + lookDir)
+		local activeCam = ws.CurrentCamera
+		if getgenv().ElmaHubV1Config.KnifeLockCamera and activeCam then
+			activeCam.CameraType = Enum.CameraType.Scriptable
+			activeCam.CFrame = CFrame.lookAt(behindPos + Vector3.new(0, 2.5, 0) - (lookDir * 3), behindPos + (lookDir * 10))
+		end
+	end)
+end)
+
+runS.Heartbeat:Connect(function()
+	local cfg = getgenv().ElmaHubV1Config
+	if not cfg.SlideBoost_Enabled then return end
+	local targetSpeed = tonumber(cfg.SlideBoost_Speed) or 120
+	local myRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	local myHum = lplr.Character and lplr.Character:FindFirstChildWhichIsA("Humanoid")
+	if not myRoot or not myHum then return end
+	if MechanicsController and MechanicsController.IsSliding then
+		pcall(function()
+			local sv = MechanicsController._sliding_velocity
+			if sv and typeof(sv) == "Instance" and sv.Velocity.Magnitude > 0.01 then sv.Velocity = sv.Velocity.Unit * targetSpeed end
+		end)
+	end
+	if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.ButtonR3) then
+		local md = myHum.MoveDirection
+		local flatDir = md.Magnitude > 0.01 and Vector3.new(md.X, 0, md.Z) or Vector3.new(myRoot.CFrame.LookVector.X, 0, myRoot.CFrame.LookVector.Z)
+		if flatDir.Magnitude > 0.01 then
+			pcall(function() myRoot.AssemblyLinearVelocity = Vector3.new(flatDir.Unit.X * targetSpeed, myRoot.AssemblyLinearVelocity.Y, flatDir.Unit.Z * targetSpeed) end)
+		end
+	end
+end)
+
+local aaState = { frameCounter = 0, smoothYaw = 0, smoothPitch = 0 }
+local function randFloat(a, b) local lo, hi = tonumber(a) or 0, tonumber(b) or 0; if hi < lo then lo, hi = hi, lo end; return lo + math.random() * (hi - lo) end
+local function calcAntiAimYaw()
+	local cfg = getgenv().ElmaHubV1Config; local mode = cfg.AntiAim_Yaw
+	if mode == "jitter" then local minRad, maxRad = math.rad(cfg.AntiAim_MinAngle), math.rad(cfg.AntiAim_MaxAngle); return cfg.AntiAim_RandomAngle and randFloat(-maxRad, maxRad) or ((math.random() > 0.5) and minRad or -minRad)
+	elseif mode == "spinbot" then return (tick() * randFloat(cfg.AntiAim_MinSpeed / 10, cfg.AntiAim_MaxSpeed / 10)) % (2 * math.pi)
+	elseif mode == "random" then if aaState.frameCounter % 30 == 0 then aaState.smoothYaw = randFloat(-math.rad(cfg.AntiAim_MaxAngle), math.rad(cfg.AntiAim_MaxAngle)) end; return aaState.smoothYaw end
+	return 0
+end
+local function calcAntiAimPitch()
+	local cfg = getgenv().ElmaHubV1Config; local mode = cfg.AntiAim_Pitch
+	if mode == "jitter" then local minRad, maxRad = math.rad(cfg.AntiAim_MinAngle), math.rad(cfg.AntiAim_MaxAngle); return cfg.AntiAim_RandomAngle and randFloat(-maxRad, maxRad) or ((math.random() > 0.5) and minRad or -minRad)
+	elseif mode == "spinbot" then return math.sin(tick() * (cfg.AntiAim_MaxSpeed / 10)) * math.rad(cfg.AntiAim_MaxAngle)
+	elseif mode == "random" then if aaState.frameCounter % 20 == 0 then aaState.smoothPitch = randFloat(math.rad(-89), math.rad(89)) end; return aaState.smoothPitch end
+	return 0
+end
+local function calcAntiAimRoll()
+	local mode = getgenv().ElmaHubV1Config.AntiAim_Angle
+	if mode == "tilt 45" then return math.rad(45) elseif mode == "tilt 90" then return math.rad(90) elseif mode == "upside down" then return math.rad(180) elseif mode == "custom" then return math.rad(tonumber(getgenv().ElmaHubV1Config.AntiAim_CustomAngle) or 0) end
+	return 0
+end
+local function resetAntiAimState()
+	aaState.frameCounter, aaState.smoothYaw, aaState.smoothPitch = 0, 0, 0
+	local hrp = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	if hrp then pcall(function() hrp.AssemblyAngularVelocity = Vector3.zero end) end
+end
+lplr.CharacterAdded:Connect(function() task.defer(resetAntiAimState) end)
+runS.Heartbeat:Connect(function()
+	local cfg = getgenv().ElmaHubV1Config
+	if not cfg.AntiAim_Enabled or voidSpamActiveNow then return end
+	if cfg.AntiAim_Yaw == "none" and cfg.AntiAim_Pitch == "none" and cfg.AntiAim_Angle == "none" then return end
+	local hrp = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp or not hrp.Parent then return end
+	aaState.frameCounter += 1
+	pcall(function() hrp.CFrame = hrp.CFrame * CFrame.Angles(calcAntiAimPitch(), calcAntiAimYaw(), calcAntiAimRoll()) end)
+end)
+
+-- ==========================================
+-- [VoidSpam: 적 없을 때 Void 이동 + Y좌표 흔들기 (Desync Move Mode 유지)]
+-- ==========================================
+local voidSpamLastSafeCF = nil
+
+local function computeVoidJitterCFrame(myRoot)
+	local cfg = getgenv().ElmaHubV1Config
+	local baseY = tonumber(cfg.VoidSpam_BaseY) or -5000
+	local amp = tonumber(cfg.VoidSpam_JitterAmp) or 180
+	local speed = tonumber(cfg.VoidSpam_JitterSpeed) or 45
+	local t = tick() * speed
+	local jitterY = math.sin(t) * amp + (math.random() - 0.5) * (amp * 0.6)
+	local pos = myRoot.Position
+	return CFrame.new(pos.X, baseY + jitterY, pos.Z)
+end
+
+-- ==========================================
+-- [이동속도 저하 방지용 단일 CFrame 복원 루프]
+-- ==========================================
+local pendingRootRestore = nil
+
+runS:BindToRenderStep("__ElmaHubV1_move_speed_fix", 101, function()
+	if not pendingRootRestore then return end
+	local restoreData = pendingRootRestore
+	pendingRootRestore = nil
+	local root = restoreData.root
+	if root and root.Parent then
+		root.CFrame = restoreData.cf
+		root.AssemblyLinearVelocity = restoreData.vel
+		root.AssemblyAngularVelocity = restoreData.rotVel
+	end
+end)
+
+-- ==========================================
+-- [Ragebot Counter]
+-- ==========================================
+local targetTracker, lastCounterFire, counterStatusLabelControl = {}, 0, nil
+local function setCounterStatusText(text) if counterStatusLabelControl and counterStatusLabelControl.Set then counterStatusLabelControl.Set(text) end end
+
+local function detectThreatPattern(player, targetRoot, myRoot)
+	local cfg = getgenv().ElmaHubV1CounterConfig; local now = tick(); local pos, vel = targetRoot.Position, targetRoot.AssemblyLinearVelocity
+	local data = targetTracker[player]
+	if not data then data = { lastPos = pos, lastTime = now, lastAngle = nil, events = {} }; targetTracker[player] = data end
+	local delta = pos - data.lastPos; local dXZ = Vector3.new(delta.X, 0, delta.Z).Magnitude
+	local toTargetXZ = Vector3.new(pos.X - myRoot.Position.X, 0, pos.Z - myRoot.Position.Z)
+	local currentAngle = math.atan2(toTargetXZ.Z, toTargetXZ.X)
+	local angularDelta = data.lastAngle and math.abs(math.atan2(math.sin(currentAngle - data.lastAngle), math.cos(currentAngle - data.lastAngle))) or 0
+	local myLook = myRoot.CFrame.LookVector; local dirFromMe = (pos - myRoot.Position).Unit
+	local forwardDot, sideDot = myLook:Dot(dirFromMe), math.abs(myLook:Cross(Vector3.yAxis).Unit:Dot(dirFromMe))
+	local detected = {}
+	if pos.Y <= cfg.VoidDropY or vel.Y < -35 then table.insert(detected, "VOIDSPAM") end
+	if math.abs(delta.Y) >= cfg.VerticalBurstThreshold or math.abs(vel.Y) >= 24 then table.insert(detected, ((delta.Y > 0) or (vel.Y > 0)) and "UP" or "DOWN") end
+	if toTargetXZ.Magnitude > 2 and toTargetXZ.Magnitude < 35 and angularDelta >= 0.32 and dXZ >= 2.0 then table.insert(detected, "ORBIT") end
+	if dXZ >= cfg.LateralBurstThreshold or vel.Magnitude >= 36 then table.insert(detected, forwardDot < -0.25 and "BEHIND" or (sideDot >= 0.45 and "SIDE" or "DASH")) end
+	if #detected > 0 then table.insert(data.events, now) end
+	local filtered = {}; for _, t in ipairs(data.events) do if (now - t) <= cfg.SpamWindow then table.insert(filtered, t) end end; data.events = filtered
+	if #data.events >= cfg.SpamEventThreshold then table.insert(detected, "VOIDSPAM") end
+	data.lastPos, data.lastTime, data.lastAngle = pos, now, currentAngle
+	return detected, delta, vel
+end
+
+local function clampSafePosition(candidatePos, targetPos)
+	local cfg = getgenv().ElmaHubV1CounterConfig
+	local maxBoundY = math.clamp(cfg.MaxBoundsY, cfg.MinBoundsY + 5, 5000000)
+	local radiusLimit = math.clamp(cfg.ArenaRadiusLimit, 1, 5000000)
+	local preferredDist = math.clamp(cfg.PreferredCounterDist, 1, 5000000)
+	local minSafe = math.clamp(cfg.MinSafeDist, 1, 5000000)
+	local x, y, z = candidatePos.X, math.clamp(candidatePos.Y, cfg.MinBoundsY + 2, maxBoundY), candidatePos.Z
+	local flatFromOrigin = Vector3.new(x, 0, z).Magnitude
+	if flatFromOrigin > radiusLimit then local dir = Vector3.new(x, 0, z).Unit * radiusLimit; x, z = dir.X, dir.Z end
+	local safePos = Vector3.new(x, y, z)
+	if (safePos - targetPos).Magnitude < minSafe then
+		local offset = safePos - targetPos
+		local pushDir = offset.Magnitude > 0.01 and offset.Unit or Vector3.new(0, 0, 1)
+		safePos = targetPos + (pushDir * preferredDist)
+		safePos = Vector3.new(safePos.X, math.clamp(safePos.Y, cfg.MinBoundsY + 2, maxBoundY), safePos.Z)
+	end
+	return safePos
+end
+
+local function computeCounterCFrame(myRoot, targetRoot, targetHead, patterns, vel)
+	local cfg = getgenv().ElmaHubV1CounterConfig
+	local preferredDist, minSafe, stepDist = math.clamp(cfg.PreferredCounterDist, 1, 5000000), math.clamp(cfg.MinSafeDist, 1, 5000000), math.clamp(cfg.EvadeStepDist, 1, 5000000)
+	local myPos, tPos = myRoot.Position, targetRoot.Position
+	local awayFromTarget = myPos - tPos; if awayFromTarget.Magnitude < 0.01 then awayFromTarget = Vector3.new(0, 0, 1) end
+	local awayDir = awayFromTarget.Unit; local sideDir = Vector3.yAxis:Cross(awayDir).Unit
+	local desiredPos = tPos + (awayDir * preferredDist) + Vector3.new(0, cfg.SafeHeightOffset * 0.5, 0)
+	if table.find(patterns, "VOIDSPAM") then desiredPos = Vector3.new(myPos.X, math.max(tPos.Y + cfg.SafeHeightOffset + 4, 18), myPos.Z) + (awayDir * math.clamp(preferredDist + stepDist * 0.25, 1, 5000000))
+	elseif table.find(patterns, "ORBIT") then local radialXZ = Vector3.new(myPos.X - tPos.X, 0, myPos.Z - tPos.Z); desiredPos = Vector3.new(tPos.X, myPos.Y, tPos.Z) + ((radialXZ.Magnitude > 0.01 and radialXZ.Unit or awayDir) * math.clamp(preferredDist + stepDist * 0.35, 1, 5000000))
+	elseif table.find(patterns, "UP") or table.find(patterns, "DOWN") then desiredPos = tPos + (awayDir * preferredDist) + (sideDir * math.clamp(stepDist * 0.35, 1, 5000000)) + Vector3.new(0, table.find(patterns, "UP") and -2 or (cfg.SafeHeightOffset + 3), 0)
+	elseif table.find(patterns, "BEHIND") or table.find(patterns, "SIDE") then local moveDir = vel.Magnitude > 1 and vel.Unit or awayDir; desiredPos = tPos - (moveDir * preferredDist) + (sideDir * (table.find(patterns, "SIDE") and math.clamp(stepDist * 0.5, 1, 5000000) or math.clamp(stepDist * 0.2, 1, 5000000))) + Vector3.new(0, 2, 0)
+	elseif (myPos - tPos).Magnitude < minSafe then desiredPos = tPos + (awayDir * preferredDist) + Vector3.new(0, 2, 0)
+	else desiredPos = myPos end
+	return CFrame.lookAt(clampSafePosition(desiredPos, tPos), targetHead.Position)
+end
+
+local function fireCounterAttack(originPos, targetHead)
+	local cfg = getgenv().ElmaHubV1CounterConfig
+	if not cfg.Enabled or tick() - lastCounterFire < cfg.FireRate then return end
+	local item = FighterController and FighterController.LocalFighter and FighterController.LocalFighter.EquippedItem
+	if not item or (originPos - targetHead.Position).Magnitude > math.clamp(cfg.MaxEngageDist, 1, 5000000) then return end
+	lastCounterFire = tick()
+	local aimCF = CFrame.lookAt(originPos, targetHead.Position)
+	local cameradata = { [string.char(1)] = { [string.char(0)] = util:EncodeCFrame(aimCF), [string.char(1)] = util:EncodeCFrame(targetHead.CFrame), [string.char(2)] = targetHead, [string.char(3)] = ShotOffset or util:EncodeCFrame(CFrame.new()) } }
+	pcall(function() repS.Remotes.Replication.Fighter.UseItem:FireServer(item:Get("ObjectID"), enum:ToEnum("StartShooting"), cameradata, nil) end)
+end
+
+-- ==========================================
+-- [Ragebot 메인 루프 - VoidSpam 적 유무 자동 전환]
+-- ==========================================
+runS.Heartbeat:Connect(function()
+	enforceNoRecoil()
+	local cfg = getgenv().ElmaHubV1Config
+	local myCharRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+
+	if cfg.KnifeMode then
+		desyncMoveActive = false; voidSpamActiveNow = false; cfg.Enabled = false; lockedTarget = nil
+		refreshRagebotHudState(nil, myCharRoot); return
+	end
+
+	updateDeflection()
+	if lockedTarget and isPlayerImmune(lockedTarget) then lockedTarget = nil end
+
+	local targetPlayer, targetRoot, targetHead = getTarget()
+	if targetPlayer and targetRoot then targetHead = getSharpHeadPart(targetPlayer, targetHead or targetRoot) end
+
+	local hasActiveEnemy = (targetPlayer ~= nil and targetRoot ~= nil and targetHead ~= nil and not isPlayerImmune(targetPlayer))
+	voidSpamActiveNow = (cfg.VoidSpam_Enabled == true) and (not hasActiveEnemy)
+
+	-- Desync Move Mode는 VoidSpam과 무관하게 유지
+	desyncMoveActive = isDesyncMoveModeActive()
+	local allowGroundClip = cfg.Noclip_Enabled or (cfg.DesyncNoclip_Enabled and desyncMoveActive) or voidSpamActiveNow
+
+	if not allowGroundClip and myCharRoot and myCharRoot.Position.Y < -40 then
+		myCharRoot.CFrame = CFrame.new(myCharRoot.Position.X, 50, myCharRoot.Position.Z)
+		myCharRoot.AssemblyLinearVelocity, myCharRoot.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+	end
+
+	refreshRagebotHudState(targetPlayer, myCharRoot)
+
+	if voidSpamActiveNow and myCharRoot and not WallbangRuntime.Active then
+		if not voidSpamLastSafeCF and myCharRoot.Position.Y > -500 then
+			voidSpamLastSafeCF = myCharRoot.CFrame
+		end
+		myCharRoot.AssemblyLinearVelocity = Vector3.zero
+		myCharRoot.AssemblyAngularVelocity = Vector3.zero
+		myCharRoot.CFrame = computeVoidJitterCFrame(myCharRoot)
+		pendingRootRestore = nil
+		return
+	elseif voidSpamLastSafeCF and myCharRoot and myCharRoot.Position.Y < -500 then
+		pcall(function() myCharRoot.CFrame = voidSpamLastSafeCF end)
+		voidSpamLastSafeCF = nil
+	end
+
+	local desyncCF = nil
+	if hasActiveEnemy then
+		local pHum = targetPlayer.Character and targetPlayer.Character:FindFirstChildWhichIsA("Humanoid")
+		local isTargetDead = (not pHum or pHum.Health <= 0 or pHum.Health <= -150)
+		if isTargetDead then
+			desyncCF = CFrame.new(targetRoot.Position + Vector3.new(0, cfg.DeathDropThreshold, 0))
+			lockedTarget = nil
+		else
+			local mode = cfg.MoveMode
+			local targetPos = targetRoot.Position
+			if mode == "OverHead" then
+				targetPos = targetHead.Position + Vector3.new(0, tonumber(cfg.OverHeadHeight) or 10, 0)
+				if not allowGroundClip and targetPos.Y < cfg.MinBoundsY then targetPos = Vector3.new(targetPos.X, cfg.MinBoundsY + 2, targetPos.Z)
+				elseif targetPos.Y > cfg.MaxBoundsY then targetPos = Vector3.new(targetPos.X, cfg.MaxBoundsY, targetPos.Z) end
+				desyncCF = CFrame.lookAt(targetPos, targetHead.Position)
+			elseif mode == "Orbit" then
+				local angle = tick() * cfg.OrbitSpeed
+				local radius = math.clamp(cfg.OrbitRadius, 2, 5000000)
+				targetPos = targetRoot.Position + Vector3.new(math.cos(angle) * radius, cfg.OrbitHeight, math.sin(angle) * radius)
+				if not allowGroundClip and targetPos.Y < cfg.MinBoundsY then targetPos = Vector3.new(targetPos.X, cfg.MinBoundsY + 2, targetPos.Z) end
+				desyncCF = CFrame.lookAt(targetPos, targetHead.Position)
+			elseif mode == "RandomTeleport" then
+				local angle = math.random() * math.pi * 2
+				local radius = math.random(cfg.MinTeleportRadius * 10, cfg.MaxTeleportRadius * 10) / 10
+				local height = math.random(cfg.HeightOffsetMin * 10, cfg.HeightOffsetMax * 10) / 10
+				targetPos = targetRoot.Position + Vector3.new(math.cos(angle) * radius, height, math.sin(angle) * radius)
+				local validPos = (allowGroundClip or (targetPos.Y >= cfg.MinBoundsY and targetPos.Y <= cfg.MaxBoundsY)) and (targetPos.Y <= cfg.MaxBoundsY) and ((targetPos - targetRoot.Position).Magnitude <= cfg.MaxDistanceFromTarget)
+				if not validPos then targetPos = targetRoot.Position + Vector3.new(0, 2, 2) end
+				desyncCF = CFrame.lookAt(targetPos, targetHead.Position)
+			else
+				desyncCF = CFrame.lookAt(targetRoot.CFrame:PointToWorldSpace(Vector3.new(0, 0, cfg.BehindDistance)), targetHead.Position)
+			end
+		end
+	elseif myCharRoot then
+		desyncCF = myCharRoot.CFrame
+	end
+
+	if shouldNoclipNow() then applyFullCharacterNoclip(true) end
+
+	if desyncCF and lplr.Character and not WallbangRuntime.Active then
+		local myRoot = lplr.Character:FindFirstChild("HumanoidRootPart")
+		if myRoot then
+			local oldCF, oldVel, oldRotVel = myRoot.CFrame, myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity
+			myRoot.CFrame = desyncCF
+			pendingRootRestore = { root = myRoot, cf = oldCF, vel = oldVel, rotVel = oldRotVel }
+		end
+	end
+
+	if not cfg.Enabled then lockedTarget = nil; return end
+	if not hasActiveEnemy then return end
+	local pHum = targetPlayer.Character and targetPlayer.Character:FindFirstChildWhichIsA("Humanoid")
+	if not pHum or pHum.Health <= 0 or pHum.Health <= -150 then lockedTarget = nil; return end
+	if deflecting[targetPlayer] then return end
+	local myRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	local item = FighterController and FighterController.LocalFighter and FighterController.LocalFighter.EquippedItem
+	if not myRoot or not item then return end
+
+	local interval = math.max(tonumber(cfg.FireRate) or 0.008, 0.001)
+	if (os.clock() - lastFire) < interval then return end
+	lastFire = os.clock()
+
+	local burst = math.clamp(math.floor(tonumber(cfg.RageBurst) or 14), 1, 24)
+	local oid, shootEnum = item:Get("ObjectID"), enum:ToEnum("StartShooting")
+	local c0, c1, c2, c3 = string.char(0), string.char(1), string.char(2), string.char(3)
+	local originPos = (ws.CurrentCamera and ws.CurrentCamera.CFrame.Position) or myRoot.Position
+	local fixedOffset = ShotOffset or util:EncodeCFrame(CFrame.new())
+
+	for _ = 1, burst do
+		local aimPart = isSilentAimLinkedToRagebot() and getSilentAimPartForPlayer(targetPlayer, targetRoot) or getSharpHeadPart(targetPlayer, targetHead or targetRoot)
+		local cameradata = { [c1] = { [c0] = util:EncodeCFrame(CFrame.lookAt(originPos, aimPart.Position)), [c1] = util:EncodeCFrame(aimPart.CFrame), [c2] = aimPart, [c3] = fixedOffset } }
+		repS.Remotes.Replication.Fighter.UseItem:FireServer(oid, shootEnum, cameradata, nil)
+	end
+end)
+
+-- ==========================================
+-- [Ragebot Counter 메인 루프]
+-- ==========================================
+runS.Heartbeat:Connect(function()
+	local myRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return end
+	local allowGroundClip = getgenv().ElmaHubV1Config.Noclip_Enabled or (getgenv().ElmaHubV1Config.DesyncNoclip_Enabled and isDesyncMoveModeActive()) or voidSpamActiveNow
+	if not allowGroundClip and myRoot.Position.Y < -35 then
+		myRoot.CFrame = CFrame.new(myRoot.Position.X, 45, myRoot.Position.Z); myRoot.AssemblyLinearVelocity = Vector3.zero
+	end
+	updateDeflection()
+	if not getgenv().ElmaHubV1CounterConfig.Enabled or getgenv().ElmaHubV1Config.KnifeMode then setCounterStatusText("Pattern: PAUSED | Dist: --"); return end
+	local targetPlayer, targetRoot, targetHead = getTarget()
+	if not (targetPlayer and targetRoot and targetHead) or isPlayerImmune(targetPlayer) then setCounterStatusText("Pattern: NO TARGET | Dist: --"); return end
+	if not isTargetAlive(targetPlayer) then setCounterStatusText("Pattern: TARGET DOWN | Dist: --"); return end
+	targetHead = getSharpHeadPart(targetPlayer, targetHead)
+	local patterns, _, vel = detectThreatPattern(targetPlayer, targetRoot, myRoot)
+	setCounterStatusText(string.format("Pattern: %s | Dist: %d", (#patterns > 0) and table.concat(patterns, "+") or "NORMAL", math.floor((myRoot.Position - targetRoot.Position).Magnitude)))
+	local counterCF = computeCounterCFrame(myRoot, targetRoot, targetHead, patterns, vel)
+	if not WallbangRuntime.Active then
+		local oldCF, oldVel, oldRotVel = myRoot.CFrame, myRoot.AssemblyLinearVelocity, myRoot.AssemblyAngularVelocity
+		myRoot.CFrame = counterCF; pendingRootRestore = { root = myRoot, cf = oldCF, vel = oldVel, rotVel = oldRotVel }
+	end
+	if not deflecting[targetPlayer] then fireCounterAttack(counterCF.Position, targetHead) end
+end)
+
+-- ==========================================
+-- [렌더링 루프]
+-- ==========================================
+runS.RenderStepped:Connect(function()
+	camera = ws.CurrentCamera
+	updateTracer()
+	updateRagebotStatusHUD()
+	local cfg = getgenv().ElmaHubV1Config
+	local aimbotActive = cfg.AimbotEnabled or isAimbotLinkedToRagebot()
+	local silentActive = cfg.SilentAimEnabled or isSilentAimLinkedToRagebot()
+	local fovActive = aimbotActive or silentActive or cfg.WallbangEnabled
+	if Drawing and Drawing.new and camera then
+		local vp = camera.ViewportSize; local center = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+		local activeColor = cfg.RainbowColor and Color3.fromHSV((tick() % 5) / 5, 1, 1) or cfg.CustomColor
+		if FOVCircle then FOVCircle.Position = center; FOVCircle.Radius = cfg.FovRadius; FOVCircle.Visible = fovActive; FOVCircle.Color = activeColor end
+		if FOVFill then FOVFill.Position = center; FOVFill.Radius = cfg.FovRadius; FOVFill.Visible = fovActive and cfg.FovFilled; FOVFill.Color = activeColor; FOVFill.Transparency = cfg.FovFillTransparency end
+		if fovActive and cfg.CrosshairVisible then
+			local size, angle = 8, tick() * 2; local cos, sin = math.cos(angle), math.sin(angle)
+			local dir1, dir2 = Vector2.new(cos, sin) * size, Vector2.new(-sin, cos) * size
+			ElmaHubV1_CrosshairLine1.From, ElmaHubV1_CrosshairLine1.To, ElmaHubV1_CrosshairLine1.Color, ElmaHubV1_CrosshairLine1.Visible = center - dir1, center + dir1, activeColor, true
+			ElmaHubV1_CrosshairLine2.From, ElmaHubV1_CrosshairLine2.To, ElmaHubV1_CrosshairLine2.Color, ElmaHubV1_CrosshairLine2.Visible = center - dir2, center + dir2, activeColor, true
+		else
+			if ElmaHubV1_CrosshairLine1 then ElmaHubV1_CrosshairLine1.Visible = false end
+			if ElmaHubV1_CrosshairLine2 then ElmaHubV1_CrosshairLine2.Visible = false end
+		end
+		if aimbotActive then
+			local aimTargetHead = getClosestPlayerForAimbot()
+			if aimTargetHead then camera.CFrame = CFrame.lookAt(camera.CFrame.Position, aimTargetHead.Position) end
+		end
+	end
+end)
+
+-- ==========================================
+-- [모바일 이동 & Inf Jump]
+-- ==========================================
+getgenv().MobileMovementFix = true
+UIS.JumpRequest:Connect(function()
+	local hum = lplr.Character and lplr.Character:FindFirstChildWhichIsA("Humanoid")
+	if not hum then return end
+	if getgenv().ElmaHubV1Config.InfJump_Enabled then hum:ChangeState(Enum.HumanoidStateType.Jumping); return end
+	if getgenv().MobileMovementFix and hum:GetState() ~= Enum.HumanoidStateType.Freefall and hum:GetState() ~= Enum.HumanoidStateType.Jumping then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+end)
+runS:BindToRenderStep("__ElmaHubV1_MobileMoveFix", 102, function()
+	if not getgenv().MobileMovementFix then return end
+	local hum = lplr.Character and lplr.Character:FindFirstChildWhichIsA("Humanoid")
+	if hum and ControlModule then local moveVec = ControlModule:GetMoveVector(); if moveVec.Magnitude > 0 then hum:Move(moveVec, true) end end
+end)
+
+-- ==========================================
+-- [Unlock All Skins / Wraps / Charms + AC Bypass]
+-- ==========================================
+local _unlockLoaded, _unlockDatCtrl = false, nil
+local function RunUnlockAllScript()
+	if _unlockLoaded then
+		pcall(function()
+			if _unlockDatCtrl and _unlockDatCtrl.CurrentData then
+				pcall(function() _unlockDatCtrl.CurrentData:Replicate("WeaponInventory") end)
+				pcall(function() _unlockDatCtrl.CurrentData:Replicate("FavoritedCosmetics") end)
+			end
+		end)
+		return
+	end
+	_unlockLoaded = true
+	if hookfunction and getrenv and newcclosure then
+		pcall(function()
+			local _stbl; _stbl = hookfunction(getrenv().setmetatable, newcclosure(function(tbl, mt)
+				if mt and typeof(mt) == "table" and rawget(mt, "__mode") == "kv" and debug.traceback():find("MiscellaneousController") then return _stbl({1,2,3}, {}) end
+				return _stbl(tbl, mt)
+			end))
+		end)
+	end
+	coroutine.wrap(function()
+		pcall(function()
+			local function _proc(o)
+				pcall(function()
+					if o:IsA("LocalScript") or o:IsA("ModuleScript") then
+						local nm = o.Name:lower()
+						for _, tag in ipairs({"anticheat","ac","detection","ban","kick","security","moderation"}) do if nm:find(tag) then pcall(function() o.Disabled = true end); break end end
+					end
+				end)
+			end
+			for _, d in ipairs(game:GetDescendants()) do _proc(d) end
+			game.DescendantAdded:Connect(_proc)
+		end)
+	end)()
+	task.wait(4)
+	local _http = cloneref(game:GetService("HttpService"))
+	local _mods = repS:WaitForChild("Modules", 10)
+	local _enumLib = require(_mods:WaitForChild("EnumLibrary", 10))
+	if _enumLib then pcall(function() _enumLib:WaitForEnumBuilder() end) end
+	local _cosLib = require(_mods:WaitForChild("CosmeticLibrary", 10))
+	local _datCtrl = require(lplr.PlayerScripts.Controllers:WaitForChild("PlayerDataController", 10))
+	_unlockDatCtrl = _datCtrl
+	local _eq, _favs, _buildingWep = {}, {}, nil
+	local function _mkCosmetic(nm, ctype, opts)
+		local _base = _cosLib.Cosmetics[nm]; if not _base then return nil end
+		local _d = {}; for k, v in pairs(_base) do _d[k] = v end
+		_d.Name, _d.Type, _d.Seed = nm, _d.Type or ctype, _d.Seed or math.random(1, 1000000)
+		if _enumLib then local _s, _eid = pcall(_enumLib.ToEnum, _enumLib, nm); if _s and _eid then _d.Enum = _eid; _d.ObjectID = _d.ObjectID or _eid end end
+		if opts then _d.Inverted, _d.OnlyUseFavorites = opts.inverted, opts.favoritesOnly end
+		return _d
+	end
+	local _cfgFile = "elmahubv1_rivals_unlocker_config.json"
+	local function _saveCfg()
+		if not writefile then return end
+		task.spawn(function()
+			task.wait(1); local _out = {}
+			for wn, cos in pairs(_eq) do _out[wn] = {}; for ct, cd in pairs(cos) do if cd and cd.Name then _out[wn][ct] = { Name = cd.Name, Inverted = cd.Inverted, OnlyUseFavorites = cd.OnlyUseFavorites } end end end
+			local _ok, _enc = pcall(_http.JSONEncode, _http, { equipped = _out, favorites = _favs })
+			if _ok then pcall(writefile, _cfgFile, _enc) end
+		end)
+	end
+	local _cosTypes = {"Skin","Wrap","Charm","Dance","Emote"}
+	local function _isCosType(cosObj) if not cosObj then return false end; for _, t in ipairs(_cosTypes) do if cosObj.Type == t then return true end end; return false end
+	_cosLib.OwnsCosmeticNormally = function(self, inv, nm) local c = _cosLib.Cosmetics[nm]; return c and c.Type == "Skin" or false end
+	_cosLib.OwnsCosmeticUniversally = function(self, inv, nm) local c = _cosLib.Cosmetics[nm]; return c and c.Type == "Skin" or false end
+	_cosLib.OwnsCosmeticForWeapon = function(self, inv, nm) local c = _cosLib.Cosmetics[nm]; return c and c.Type == "Skin" or false end
+	local _origOwns = _cosLib.OwnsCosmetic
+	_cosLib.OwnsCosmetic = function(self, inv, nm, wep)
+		if nm:find("MISSING_") or nm == "Bubble Gun" then return _origOwns(self, inv, nm, wep) end
+		local c = _cosLib.Cosmetics[nm]; return (c and _isCosType(c)) and true or _origOwns(self, inv, nm, wep)
+	end
+	local _origGet = _datCtrl.Get
+	_datCtrl.Get = function(self, key)
+		local _val = _origGet(self, key)
+		if key == "CosmeticInventory" then
+			local _prx = {}; if _val then for k, v in pairs(_val) do if _isCosType(_cosLib.Cosmetics[k]) then _prx[k] = v end end end
+			return setmetatable(_prx, { __index = function(_, k) return _isCosType(_cosLib.Cosmetics[k]) and true or nil end })
+		end
+		if key == "FavoritedCosmetics" then
+			local _res = _val and table.clone(_val) or {}
+			for wep, fv in pairs(_favs) do _res[wep] = _res[wep] or {}; for nm, isFav in pairs(fv) do if _isCosType(_cosLib.Cosmetics[nm]) then _res[wep][nm] = isFav end end end
+			return _res
+		end
+		return _val
+	end
+	local _origGetWep = _datCtrl.GetWeaponData
+	_datCtrl.GetWeaponData = function(self, wn)
+		local _d = _origGetWep(self, wn); if not _d then return nil end
+		local _m = {}; for k, v in pairs(_d) do _m[k] = v end; _m.Name = wn
+		if _eq[wn] then for ct, cd in pairs(_eq[wn]) do _m[ct] = cd end end
+		return _m
+	end
+	if hookmetamethod then
+		local _equipRem = repS:FindFirstChild("Remotes") and repS.Remotes:FindFirstChild("Data") and repS.Remotes.Data:FindFirstChild("EquipCosmetic")
+		local _favRem = repS:FindFirstChild("Remotes") and repS.Remotes:FindFirstChild("Data") and repS.Remotes.Data:FindFirstChild("FavoriteCosmetic")
+		if _equipRem then
+			local _onc; _onc = hookmetamethod(game, "__namecall", function(self, ...)
+				if getnamecallmethod() ~= "FireServer" then return _onc(self, ...) end
+				local _a = {...}
+				if self == _equipRem then
+					local _wn, _ct, _cn, _opts = _a[1], _a[2], _a[3], _a[4] or {}
+					if _cn and _cn ~= "None" and _cn ~= "" then local _inv = _datCtrl:Get("CosmeticInventory"); if _inv and rawget(_inv, _cn) then return _onc(self, ...) end end
+					_eq[_wn] = _eq[_wn] or {}
+					if not _cn or _cn == "None" or _cn == "" then _eq[_wn][_ct] = nil; if not next(_eq[_wn]) then _eq[_wn] = nil end
+					else local _cloned = _mkCosmetic(_cn, _ct, { inverted = _opts.IsInverted, favoritesOnly = _opts.OnlyUseFavorites }); if _cloned then _eq[_wn][_ct] = _cloned end end
+					task.defer(function() pcall(function() _datCtrl.CurrentData:Replicate("WeaponInventory") end) end); _saveCfg(); return
+				end
+				if self == _favRem and _cosLib.Cosmetics[_a[2]] then
+					_favs[_a[1]] = _favs[_a[1]] or {}; _favs[_a[1]][_a[2]] = _a[3] or nil
+					task.spawn(function() pcall(function() _datCtrl.CurrentData:Replicate("FavoritedCosmetics") end) end); _saveCfg(); return
+				end
+				return _onc(self, ...)
+			end)
+		end
+	end
+	local _cliItem; pcall(function() _cliItem = require(lplr.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem) end)
+	if _cliItem and _cliItem._CreateViewModel then
+		local _origCVM = _cliItem._CreateViewModel
+		_cliItem._CreateViewModel = function(self, vmRef)
+			local _wn, _wp = self.Name, self.ClientFighter and self.ClientFighter.Player
+			_buildingWep = (_wp == lplr) and _wn or nil
+			if _wp == lplr and _eq[_wn] then
+				local _dk = self:ToEnum("Data"); local dst = vmRef[_dk] or vmRef.Data
+				if dst then
+					if _eq[_wn].Skin then dst[self:ToEnum("Skin")] = _eq[_wn].Skin; dst[self:ToEnum("Name")] = _eq[_wn].Skin.Name end
+					if _eq[_wn].Charm then dst[self:ToEnum("Charm")] = _eq[_wn].Charm end
+					if _eq[_wn].Wrap then dst[self:ToEnum("Wrap")] = _eq[_wn].Wrap end
+				end
+			end
+			local _r = _origCVM(self, vmRef); _buildingWep = nil; return _r
+		end
+	end
+	local _vmMod = lplr.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem:FindFirstChild("ClientViewModel")
+	if _vmMod then
+		local _CVM = require(_vmMod); local _origNew = _CVM.new
+		_CVM.new = function(repData, cliItm)
+			local _wp, _wn = cliItm.ClientFighter and cliItm.ClientFighter.Player, _buildingWep or cliItm.Name
+			if _wp == lplr and _eq[_wn] then
+				local _RC = require(repS.Modules.ReplicatedClass); local _dk = _RC:ToEnum("Data")
+				repData[_dk] = repData[_dk] or {}; for ct, cd in pairs(_eq[_wn]) do repData[_dk][_RC:ToEnum(ct)] = cd end
+			end
+			return _origNew(repData, cliItm)
+		end
+	end
+end
+
+-- ==========================================
+-- [UI 컨트롤 연결]
+-- ==========================================
+local ragebotToggleControl, noRecoilToggleControl, moveModeDropdownControl, counterToggleControl
+
+local function ForceDisableRagebotAndOrbit()
+	getgenv().ElmaHubV1Config.Enabled = false; enforceNoRecoil(); lockedTarget = nil; voidSpamActiveNow = false
+	refreshRagebotHudState(nil, nil); updateRagebotStatusHUD()
+	if ragebotToggleControl and ragebotToggleControl.Set then ragebotToggleControl.Set(false) end
+	if noRecoilToggleControl and noRecoilToggleControl.Set then noRecoilToggleControl.Set(true) end
+end
+
+ragebotToggleControl = MainGroup:AddToggle("RagebotEnabled", {
+	Text = "Ragebot Enabled", Default = getgenv().ElmaHubV1Config.Enabled,
+	Callback = function(Value)
+		enforceNoRecoil()
+		if Value and getgenv().ElmaHubV1Config.KnifeMode then getgenv().ElmaHubV1Config.Enabled = false; if ragebotToggleControl and ragebotToggleControl.Set then ragebotToggleControl.Set(false) end; return end
+		getgenv().ElmaHubV1Config.Enabled = Value
+		if noRecoilToggleControl and noRecoilToggleControl.Set then noRecoilToggleControl.Set(true) end
+		if not Value then lockedTarget = nil; refreshRagebotHudState(nil, nil); updateRagebotStatusHUD() end
+	end,
+})
+
+MainGroup:AddDropdown("RageAimLinkSelect", { Values = { "None", "Aimbot", "SilentAim" }, Default = getgenv().ElmaHubV1Config.RageAimLink, Multi = false, Text = "Ragebot Aim Link", Callback = function(Value) getgenv().ElmaHubV1Config.RageAimLink = Value; enforceNoRecoil() end })
+noRecoilToggleControl = MainGroup:AddToggle("NoRecoilToggle", { Text = "No Recoil (Always ON)", Default = true, Callback = function(Value) enforceNoRecoil(); if not Value and noRecoilToggleControl and noRecoilToggleControl.Set then noRecoilToggleControl.Set(true) end end })
+MainGroup:AddToggle("RapidFireToggle", { Text = "Rapid Fire", Default = getgenv().ElmaHubV1Config.RapidFire_Enabled, Callback = function(Value) setRapidFireEnabled(Value) end })
+MainGroup:AddDropdown("WeaponSlotSelect", { Values = { "Primary", "Secondary", "Melee" }, Default = "Primary", Multi = false, Text = "Weapon Slot", Callback = function(Value) getgenv().ElmaHubV1Config.WeaponSlot = Value end })
+moveModeDropdownControl = MainGroup:AddDropdown("MoveModeSelect", { Values = { "RandomTeleport", "Orbit", "Behind", "OverHead" }, Default = "RandomTeleport", Multi = false, Text = "Desync Move Mode", Callback = function(Value) getgenv().ElmaHubV1Config.MoveMode = Value end })
+MainGroup:AddSlider("OverHeadHeightSlider", { Text = "OverHead Height", Default = getgenv().ElmaHubV1Config.OverHeadHeight, Min = 2, Max = 60, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.OverHeadHeight = Value end })
+
+MainGroup:AddToggle("VoidSpamToggle", {
+	Text = "VoidSpam", Default = getgenv().ElmaHubV1Config.VoidSpam_Enabled,
+	Callback = function(Value)
+		getgenv().ElmaHubV1Config.VoidSpam_Enabled = Value
+		if not Value then
+			voidSpamActiveNow = false
+			local myRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+			if voidSpamLastSafeCF and myRoot and myRoot.Position.Y < -500 then pcall(function() myRoot.CFrame = voidSpamLastSafeCF end) end
+			voidSpamLastSafeCF = nil
+		end
+	end,
+})
+MainGroup:AddSlider("VoidSpamBaseYSlider", { Text = "VoidSpam Base Y", Default = getgenv().ElmaHubV1Config.VoidSpam_BaseY, Min = -20000, Max = -100, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.VoidSpam_BaseY = Value end })
+MainGroup:AddSlider("VoidSpamJitterAmpSlider", { Text = "VoidSpam Y Jitter", Default = getgenv().ElmaHubV1Config.VoidSpam_JitterAmp, Min = 10, Max = 1500, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.VoidSpam_JitterAmp = Value end })
+
+MainGroup:AddToggle("MobileFixToggle", { Text = "Mobile Move & Jump Fix", Default = true, Callback = function(Value) getgenv().MobileMovementFix = Value end })
+MainGroup:AddToggle("InfJumpToggle", { Text = "Inf Jump", Default = getgenv().ElmaHubV1Config.InfJump_Enabled, Callback = function(Value) getgenv().ElmaHubV1Config.InfJump_Enabled = Value end })
+MainGroup:AddSlider("MobileFireRateSlider", { Text = "Fire Rate (Delay)", Default = 0.008, Min = 0.001, Max = 0.1, Rounding = 3, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.FireRate = Value end })
+MainGroup:AddSlider("RageBurstSlider", { Text = "Rage Burst Shots", Default = getgenv().ElmaHubV1Config.RageBurst, Min = 1, Max = 24, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.RageBurst = Value end })
+
+AimbotGroup:AddToggle("AimbotToggle", { Text = "Aimbot Enabled", Default = getgenv().ElmaHubV1Config.AimbotEnabled, Callback = function(Value) getgenv().ElmaHubV1Config.AimbotEnabled = Value end })
+AimbotGroup:AddToggle("SilentAimToggle", { Text = "Silent Aim Enabled", Default = getgenv().ElmaHubV1Config.SilentAimEnabled, Callback = function(Value) getgenv().ElmaHubV1Config.SilentAimEnabled = Value end })
+AimbotGroup:AddDropdown("SilentAimPartSelect", { Values = { "Head", "HumanoidRootPart" }, Default = getgenv().ElmaHubV1Config.SilentAimPart, Multi = false, Text = "Silent Aim Part", Callback = function(Value) getgenv().ElmaHubV1Config.SilentAimPart = Value end })
+AimbotGroup:AddSlider("HeadHitChanceSlider", { Text = "Head Hit Chance (%)", Default = getgenv().ElmaHubV1Config.HeadHitChance, Min = 0, Max = 100, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.HeadHitChance = Value end })
+AimbotGroup:AddToggle("WallbangToggle", { Text = "Wallbang Enabled", Default = getgenv().ElmaHubV1Config.WallbangEnabled, Callback = function(Value) getgenv().ElmaHubV1Config.WallbangEnabled = Value; if not Value then stopWallbangDesync() end end })
+AimbotGroup:AddSlider("FovRadiusSlider", { Text = "FOV Radius", Default = getgenv().ElmaHubV1Config.FovRadius, Min = 10, Max = 500, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.FovRadius = Value end })
+AimbotGroup:AddSlider("SilentAimHitChanceSlider", { Text = "Silent Aim Hit Chance", Default = getgenv().ElmaHubV1Config.SilentAimHitChance, Min = 1, Max = 100, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.SilentAimHitChance = Value end })
+
+MobileGroup:AddSlider("OrbitSpeedSlider", { Text = "Orbit Speed", Default = 30, Min = 1, Max = 100, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.OrbitSpeed = Value end })
+MobileGroup:AddSlider("OrbitRadiusSlider", { Text = "Orbit Radius", Default = 6.7, Min = 2, Max = 5000000, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.OrbitRadius = Value end })
+MobileGroup:AddSlider("OrbitHeightSlider", { Text = "Orbit Height Offset", Default = 15, Min = -5, Max = 30, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.OrbitHeight = Value end })
+
+MainExtraRightGroup:AddToggle("TeamCheckToggle", { Text = "Team Check", Default = getgenv().ElmaHubV1Config.TeamCheck, Callback = function(Value) getgenv().ElmaHubV1Config.TeamCheck = Value end })
+MainExtraRightGroup:AddToggle("KillCheckToggle", { Text = "Kill Check", Default = getgenv().ElmaHubV1Config.KillCheck, Callback = function(Value) getgenv().ElmaHubV1Config.KillCheck = Value end })
+MainExtraRightGroup:AddToggle("WallCheckToggle", { Text = "Wall Check", Default = getgenv().ElmaHubV1Config.WallCheck, Callback = function(Value) getgenv().ElmaHubV1Config.WallCheck = Value end })
+MainExtraRightGroup:AddToggle("ImmunityCheckToggle", { Text = "Immunity Check", Default = getgenv().ElmaHubV1Config.ImmunityCheck, Callback = function(Value) getgenv().ElmaHubV1Config.ImmunityCheck = Value; if Value and lockedTarget and isPlayerImmune(lockedTarget) then lockedTarget = nil end end })
+MainExtraRightGroup:AddDropdown("TargetPartSelect", { Values = { "Head", "Smart", "Torso", "HumanoidRootPart" }, Default = "Head", Multi = false, Text = "Target Part", Callback = function(Value) getgenv().ElmaHubV1Config.TargetPartName = Value end })
+MainExtraRightGroup:AddToggle("AntiAimToggle", { Text = "Anti Aim Enabled", Default = getgenv().ElmaHubV1Config.AntiAim_Enabled, Callback = function(Value) getgenv().ElmaHubV1Config.AntiAim_Enabled = Value; if not Value then resetAntiAimState() end end })
+MainExtraRightGroup:AddDropdown("AntiAimYawSelect", { Values = { "none", "jitter", "spinbot", "random" }, Default = getgenv().ElmaHubV1Config.AntiAim_Yaw, Multi = false, Text = "Anti Aim Yaw", Callback = function(Value) getgenv().ElmaHubV1Config.AntiAim_Yaw = Value end })
+MainExtraRightGroup:AddDropdown("AntiAimPitchSelect", { Values = { "none", "jitter", "spinbot", "random" }, Default = getgenv().ElmaHubV1Config.AntiAim_Pitch, Multi = false, Text = "Anti Aim Pitch", Callback = function(Value) getgenv().ElmaHubV1Config.AntiAim_Pitch = Value end })
+MainExtraRightGroup:AddDropdown("AntiAimAngleSelect", { Values = { "none", "tilt 45", "tilt 90", "upside down", "custom" }, Default = getgenv().ElmaHubV1Config.AntiAim_Angle, Multi = false, Text = "Anti Aim Angle", Callback = function(Value) getgenv().ElmaHubV1Config.AntiAim_Angle = Value end })
+MainExtraRightGroup:AddSlider("AntiAimSpeedSlider", { Text = "Anti Aim Speed", Default = getgenv().ElmaHubV1Config.AntiAim_MaxSpeed, Min = 1, Max = 100, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.AntiAim_MinSpeed = math.max(1, math.floor(Value * 0.5)); getgenv().ElmaHubV1Config.AntiAim_MaxSpeed = Value end })
+MainExtraRightGroup:AddToggle("RainbowColorToggle", { Text = "Rainbow FOV/Crosshair", Default = getgenv().ElmaHubV1Config.RainbowColor, Callback = function(Value) getgenv().ElmaHubV1Config.RainbowColor = Value end })
+MainExtraRightGroup:AddLabel("ElmaHubV1 Gray Theme Active")
+
+MainExtraLeftGroup:AddToggle("KnifeModeToggle", { Text = "Knife Mode", Default = getgenv().ElmaHubV1Config.KnifeMode, Callback = function(Value) getgenv().ElmaHubV1Config.KnifeMode = Value; if Value then ForceDisableRagebotAndOrbit() elseif ws.CurrentCamera then ws.CurrentCamera.CameraType = Enum.CameraType.Custom end end })
+MainExtraLeftGroup:AddInput("KnifeTargetInput", { Text = "Knife Target", Placeholder = "Username or blank...", Default = getgenv().ElmaHubV1Config.KnifeTargetUsername, Callback = function(Value) getgenv().ElmaHubV1Config.KnifeTargetUsername = Value end })
+MainExtraLeftGroup:AddSlider("KnifeFollowDistSlider", { Text = "Knife Follow Distance", Default = getgenv().ElmaHubV1Config.KnifeFollowDistance, Min = 1, Max = 5000000, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.KnifeFollowDistance = Value end })
+MainExtraLeftGroup:AddSlider("KnifeHeightSlider", { Text = "Knife Height Offset", Default = getgenv().ElmaHubV1Config.KnifeHeightOffset, Min = -15, Max = 25, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.KnifeHeightOffset = Value end })
+MainExtraLeftGroup:AddToggle("KnifeLockCamToggle", { Text = "Knife Lock Camera", Default = getgenv().ElmaHubV1Config.KnifeLockCamera, Callback = function(Value) getgenv().ElmaHubV1Config.KnifeLockCamera = Value; if not Value and ws.CurrentCamera then ws.CurrentCamera.CameraType = Enum.CameraType.Custom end end })
+
+EspGroup:AddToggle("EspMasterToggle", { Text = "ESP Master", Default = getgenv().ElmaHubV1Config.ESP_Enabled, Callback = function(Value) getgenv().ElmaHubV1Config.ESP_Enabled = Value; if not Value then hideTracerLines() end end })
+EspGroup:AddToggle("EspHighlightToggle", { Text = "ESP Highlight", Default = getgenv().ElmaHubV1Config.ESP_Highlight, Callback = function(Value) getgenv().ElmaHubV1Config.ESP_Highlight = Value end })
+EspGroup:AddToggle("EspNameToggle", { Text = "ESP Name", Default = getgenv().ElmaHubV1Config.ESP_Name, Callback = function(Value) getgenv().ElmaHubV1Config.ESP_Name = Value end })
+EspGroup:AddToggle("EspStudsToggle", { Text = "ESP Studs", Default = getgenv().ElmaHubV1Config.ESP_Studs, Callback = function(Value) getgenv().ElmaHubV1Config.ESP_Studs = Value end })
+EspGroup:AddToggle("EspTracerToggle", { Text = "ESP Tracer", Default = getgenv().ElmaHubV1Config.ESP_Tracer, Callback = function(Value) getgenv().ElmaHubV1Config.ESP_Tracer = Value; if not Value then hideTracerLines() end end })
+
+TriggerGroup:AddToggle("TriggerbotToggle", { Text = "Triggerbot Enabled", Default = getgenv().ElmaHubV1TriggerConfig.Enabled, Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.Enabled = Value end })
+TriggerGroup:AddDropdown("TriggerAimModeSelect", { Values = { "Crosshair", "Closest" }, Default = getgenv().ElmaHubV1TriggerConfig.AimMode, Multi = false, Text = "Trigger Aim Mode", Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.AimMode = Value end })
+TriggerGroup:AddSlider("TriggerFireRateSlider", { Text = "Trigger Fire Rate (s)", Default = getgenv().ElmaHubV1TriggerConfig.FireRate, Min = 0.0005, Max = 0.2, Rounding = 4, Compact = false, Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.FireRate = Value end })
+TriggerGroup:AddSlider("TriggerMaxFovSlider", { Text = "Trigger Max FOV (px)", Default = getgenv().ElmaHubV1TriggerConfig.MaxFOV, Min = 20, Max = 500, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.MaxFOV = Value end })
+TriggerGroup:AddSlider("TriggerMaxDistSlider", { Text = "Trigger Max Distance", Default = getgenv().ElmaHubV1TriggerConfig.MaxDistance, Min = 20, Max = 2000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.MaxDistance = Value end })
+TriggerGroup:AddSlider("TriggerJitterSlider", { Text = "Trigger Spread Jitter", Default = getgenv().ElmaHubV1TriggerConfig.SpreadJitter, Min = 0, Max = 1, Rounding = 2, Compact = false, Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.SpreadJitter = Value end })
+TriggerGroup:AddToggle("TriggerSkipDeflectToggle", { Text = "Skip Deflecting", Default = getgenv().ElmaHubV1TriggerConfig.SkipDeflecting, Callback = function(Value) getgenv().ElmaHubV1TriggerConfig.SkipDeflecting = Value end })
+TriggerGroup:AddDropdown("DeviceSpooferSelect", { Values = { "None", "MouseKeyboard", "Gamepad", "Touch", "VR" }, Default = "None", Multi = false, Text = "Device Spoofer", Callback = function(Value) if Value == "None" then getgenv().ElmaHubV1Config.DeviceSpoofer_Active = nil; spoofDevice("MouseKeyboard") else getgenv().ElmaHubV1Config.DeviceSpoofer_Active = Value; spoofDevice(Value) end end })
+
+GunChamsGroup:AddToggle("GunChamsEnable", { Text = "Enable Gun Chams", Default = getgenv().ElmaHubV1Config.GunChams_Enabled, Callback = function(val) getgenv().ElmaHubV1Config.GunChams_Enabled = val; if not val and not getgenv().ElmaHubV1Config.ArmChams_Enabled then restoreAllChams() end end })
+GunChamsGroup:AddDropdown("GunChamsColorPreset", { Text = "Gun Color", Default = "Cyan", Multi = false, Values = ChamsColorNames, Callback = function(val) if ChamsColorPresets[val] then getgenv().ElmaHubV1Config.GunChams_Color = ChamsColorPresets[val] end end })
+GunChamsGroup:AddDropdown("GunChamsMaterial", { Text = "Gun Material", Default = "Neon", Multi = false, Values = ChamsMaterials, Callback = function(val) getgenv().ElmaHubV1Config.GunChams_Material = Enum.Material[val] or Enum.Material.Neon end })
+GunChamsGroup:AddSlider("GunChamsTransparency", { Text = "Gun Transparency", Default = getgenv().ElmaHubV1Config.GunChams_Transparency, Min = 0, Max = 1, Rounding = 2, Compact = false, Callback = function(val) getgenv().ElmaHubV1Config.GunChams_Transparency = val end })
+
+ArmChamsGroup:AddToggle("ArmChamsEnable", { Text = "Enable Arm Chams", Default = getgenv().ElmaHubV1Config.ArmChams_Enabled, Callback = function(val) getgenv().ElmaHubV1Config.ArmChams_Enabled = val; if not getgenv().ElmaHubV1Config.GunChams_Enabled and not val then restoreAllChams() end end })
+ArmChamsGroup:AddDropdown("ArmChamsColorPreset", { Text = "Arm Color", Default = "White", Multi = false, Values = ChamsColorNames, Callback = function(val) if ChamsColorPresets[val] then getgenv().ElmaHubV1Config.ArmChams_Color = ChamsColorPresets[val] end end })
+ArmChamsGroup:AddDropdown("ArmChamsMaterial", { Text = "Arm Material", Default = "ForceField", Multi = false, Values = ChamsMaterials, Callback = function(val) getgenv().ElmaHubV1Config.ArmChams_Material = Enum.Material[val] or Enum.Material.ForceField end })
+ArmChamsGroup:AddSlider("ArmChamsTransparency", { Text = "Arm Transparency", Default = getgenv().ElmaHubV1Config.ArmChams_Transparency, Min = 0, Max = 1, Rounding = 2, Compact = false, Callback = function(val) getgenv().ElmaHubV1Config.ArmChams_Transparency = val end })
+
+MiscGroup:AddToggle("NoclipToggle", { Text = "Noclip", Default = getgenv().ElmaHubV1Config.Noclip_Enabled, Callback = function(Value) getgenv().ElmaHubV1Config.Noclip_Enabled = Value; if not Value then applyFullCharacterNoclip(shouldNoclipNow()) end end })
+MiscGroup:AddToggle("DesyncNoclipToggle", { Text = "Desync Move Ground Clip", Default = getgenv().ElmaHubV1Config.DesyncNoclip_Enabled, Callback = function(Value) getgenv().ElmaHubV1Config.DesyncNoclip_Enabled = Value; if not Value then applyFullCharacterNoclip(shouldNoclipNow()) end end })
+MiscGroup:AddToggle("SlideBoostToggle", { Text = "Slide Boost", Default = getgenv().ElmaHubV1Config.SlideBoost_Enabled, Callback = function(Value) getgenv().ElmaHubV1Config.SlideBoost_Enabled = Value end })
+MiscGroup:AddSlider("SlideBoostSpeedSlider", { Text = "Slide Boost Speed", Default = getgenv().ElmaHubV1Config.SlideBoost_Speed, Min = 1, Max = 500, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1Config.SlideBoost_Speed = Value end })
+MiscGroup:AddButton({ Text = "Unlock All Items / Skins", Callback = function() RunUnlockAllScript() end })
+
+counterToggleControl = CounterMainGroup:AddToggle("CounterEnabledToggle", { Text = "Counter Enabled", Default = getgenv().ElmaHubV1CounterConfig.Enabled, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.Enabled = Value end })
+CounterMainGroup:AddDropdown("CounterWeaponSlotSelect", { Values = { "Primary", "Secondary", "Melee" }, Default = getgenv().ElmaHubV1CounterConfig.WeaponSlot, Multi = false, Text = "Counter Weapon Slot", Callback = function(Value) getgenv().ElmaHubV1CounterConfig.WeaponSlot = Value end })
+local counterStatusLbl = CounterMainGroup:AddLabel("Pattern: IDLE | Dist: --")
+counterStatusLabelControl = { Set = function(txt) if counterStatusLbl and counterStatusLbl.SetText then counterStatusLbl.SetText(txt) end end }
+CounterMainGroup:AddSlider("CounterFireRateSlider", { Text = "Counter Fire Rate", Default = 0.0000001, Min = 0.0000001, Max = 0.1, Rounding = 7, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.FireRate = Value end })
+CounterMainGroup:AddSlider("PreferredCounterDistSlider", { Text = "Preferred Counter Dist", Default = getgenv().ElmaHubV1CounterConfig.PreferredCounterDist, Min = 5, Max = 5000000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.PreferredCounterDist = Value end })
+CounterMainGroup:AddSlider("MinSafeDistSlider", { Text = "Min Safe Dist", Default = getgenv().ElmaHubV1CounterConfig.MinSafeDist, Min = 3, Max = 5000000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.MinSafeDist = Value end })
+CounterMainGroup:AddSlider("MaxEngageDistSlider", { Text = "Max Engage Dist", Default = getgenv().ElmaHubV1CounterConfig.MaxEngageDist, Min = 10, Max = 5000000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.MaxEngageDist = Value end })
+CounterMainGroup:AddSlider("EvadeStepDistSlider", { Text = "Evade Step Dist", Default = getgenv().ElmaHubV1CounterConfig.EvadeStepDist, Min = 3, Max = 5000000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.EvadeStepDist = Value end })
+CounterMainGroup:AddSlider("SafeHeightOffsetSlider", { Text = "Safe Height Offset", Default = getgenv().ElmaHubV1CounterConfig.SafeHeightOffset, Min = -10, Max = 30, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.SafeHeightOffset = Value end })
+
+CounterPatternGroup:AddSlider("VerticalBurstSlider", { Text = "Vertical Burst Threshold", Default = getgenv().ElmaHubV1CounterConfig.VerticalBurstThreshold, Min = 1, Max = 25, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.VerticalBurstThreshold = Value end })
+CounterPatternGroup:AddSlider("LateralBurstSlider", { Text = "Lateral Burst Threshold", Default = getgenv().ElmaHubV1CounterConfig.LateralBurstThreshold, Min = 1, Max = 25, Rounding = 1, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.LateralBurstThreshold = Value end })
+CounterPatternGroup:AddSlider("VoidDropYSlider", { Text = "Void Drop Y", Default = getgenv().ElmaHubV1CounterConfig.VoidDropY, Min = -30, Max = 30, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.VoidDropY = Value end })
+CounterPatternGroup:AddSlider("SpamWindowSlider", { Text = "Spam Window (s)", Default = getgenv().ElmaHubV1CounterConfig.SpamWindow, Min = 0.1, Max = 2.0, Rounding = 2, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.SpamWindow = Value end })
+CounterPatternGroup:AddSlider("SpamEventThresholdSlider", { Text = "Spam Event Threshold", Default = getgenv().ElmaHubV1CounterConfig.SpamEventThreshold, Min = 1, Max = 15, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.SpamEventThreshold = Value end })
+CounterPatternGroup:AddSlider("CounterMinBoundsYSlider", { Text = "Counter Min Bounds Y", Default = getgenv().ElmaHubV1CounterConfig.MinBoundsY, Min = -20, Max = 50, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.MinBoundsY = Value end })
+CounterPatternGroup:AddSlider("CounterMaxBoundsYSlider", { Text = "Counter Max Bounds Y", Default = getgenv().ElmaHubV1CounterConfig.MaxBoundsY, Min = 50, Max = 5000000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.MaxBoundsY = Value end })
+CounterPatternGroup:AddSlider("ArenaRadiusLimitSlider", { Text = "Arena Radius Limit", Default = getgenv().ElmaHubV1CounterConfig.ArenaRadiusLimit, Min = 40, Max = 5000000, Rounding = 0, Compact = false, Callback = function(Value) getgenv().ElmaHubV1CounterConfig.ArenaRadiusLimit = Value end })
+
+local themes = ThemeManager.new(Library)
+themes.GrayTheme.AccentColor = GRAY_ACCENT
+themes:AttachToTab(Window.SettingTab)
+themes:ApplyGray()
+ForceGrayChrome()
+
+local saves = SaveManager.new(Library)
+saves:BuildSettingUI(Window)
+
+env.ElmaHubV1Cleanup = function()
+	lockedTarget = nil; desyncMoveActive = false; voidSpamActiveNow = false; voidSpamLastSafeCF = nil
+	currentRagebotHudState.Visible = false; currentRagebotHudState.Text = ""
+	if ragebotStatusText then pcall(function() ragebotStatusText.Visible = false; ragebotStatusText:Remove() end); ragebotStatusText = nil end
+	if ragebotStatusLabel then pcall(function() ragebotStatusLabel:Destroy() end); ragebotStatusLabel = nil end
+	getgenv().ElmaHubV1Config.Noclip_Enabled = false; applyFullCharacterNoclip(false)
+	stopWallbangDesync(); resetAntiAimState(); restoreAllChams()
+	if Gun and type(OriginalGunRecoil) == "function" and Gun._Recoil == hookedGunRecoil then Gun._Recoil = OriginalGunRecoil end
+	if Gun and type(OriginalGunStartShooting) == "function" and Gun.StartShooting == hookedGunStartShooting then Gun.StartShooting = OriginalGunStartShooting end
+	env.ElmaHubV1Cleanup = nil
+end
+env.AxonicRivalsCleanup = env.ElmaHubV1Cleanup
